@@ -41,6 +41,13 @@ function safeLink(url) {
     return /^(https:\/\/|tg:\/\/)\S+$/i.test(u) ? u : '#';
 }
 
+// Logo: an https:// URL (older pages) or this app's own uploaded-logo path. Nothing else is ever rendered as an image.
+function safeImg(url) {
+    const u = String(url || '').trim();
+    if (/^\/p\/[a-f0-9]{16}\/logo(\?v=\d{1,14})?$/.test(u)) return u;
+    try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch (e) { return ''; }
+}
+
 function findTemplate(key) {
     return LANDING_TEMPLATES.find(t => t.key === key) || null;
 }
@@ -53,6 +60,24 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9}
 .btn svg{width:18px;height:18px;stroke:currentColor}
 .feat i svg{width:20px;height:20px}
 .feat i{font-style:normal}
+.emblem{overflow:hidden}
+.emblem img{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+:where(button.btn){border:0;cursor:pointer;font-family:inherit;text-transform:none;-webkit-appearance:none;appearance:none}
+`;
+
+// Extra CSS used only by the live (published) page: spinner, hint, toast. Never affects the look of the design.
+const LIVE_CSS = `
+.btn .spin{display:none;width:18px;height:18px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gdxrot .7s linear infinite}
+.btn.busy .spin{display:inline-block}
+.btn.busy .ic{display:none}
+.btn[disabled]{opacity:.65;cursor:progress}
+.btn .ic{display:inline-flex}
+.hint{margin-top:14px;font:400 12.5px/1.5 system-ui,sans-serif;opacity:.8;display:none}
+.hint a{text-decoration:underline;font-weight:700}
+.ts{margin:16px auto 0;display:flex;justify-content:center}
+.toast{position:fixed;left:50%;bottom:28px;z-index:9;max-width:90%;transform:translate(-50%,20px);opacity:0;pointer-events:none;padding:13px 18px;border-radius:14px;background:#1f2937;color:#fff;border:1px solid rgba(248,113,113,.6);font:400 14px/1.4 system-ui,sans-serif;text-align:center;transition:.25s}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@keyframes gdxrot{to{transform:rotate(360deg)}}
 `;
 
 const RESP_CSS = `
@@ -155,12 +180,21 @@ h1{margin:20px 0 12px;font-size:clamp(28px,9vw,46px);font-weight:700;letter-spac
 `
 };
 
-function renderLandingTemplate(key, input) {
+// ONE renderer for everything: the preview iframe, ?preview=1 and the real published page.
+//   input: name, logoUrl, button, ... (content)         opts.live: { head, bodyEnd, afterButton } turns the JOIN button into a tracked <button data-join>
+function renderLandingTemplate(key, input, opts) {
     const tpl = findTemplate(key);
     if (!tpl) return null;
 
     const d = Object.assign({}, SAMPLE, input || {});
     const initial = esc((Array.from(String(d.name).trim())[0] || 'G').toUpperCase());
+
+    const live = opts && opts.live ? opts.live : null;
+    const logo = safeImg(d.logoUrl);
+    const emblem = logo ? `<img src="${esc(logo)}" alt="" referrerpolicy="no-referrer">` : `<span>${initial}</span>`;
+    const joinBtn = live
+        ? `<button type="button" class="btn" id="heroBtn" data-join><span class="spin"></span><span class="ic">${PLANE}</span><span class="lbl">${esc(d.button)}</span></button>${live.afterButton || ''}<p class="hint" id="hint"></p>`
+        : `<a class="btn" href="${esc(safeLink(d.link))}" target="_blank" rel="noopener">${PLANE}<span>${esc(d.button)}</span></a>`;
 
     const feats = (d.features || []).slice(0, 3).map((f, i) =>
         `<div class="feat"><i>${ICONS[i % ICONS.length]}</i><div><b>${esc(f.title)}</b><span>${esc(f.text)}</span></div></div>`
@@ -169,12 +203,12 @@ function renderLandingTemplate(key, input) {
     const body = `
 <div class="bg"></div>
 <main class="wrap">
-  <div class="emblem"><span>${initial}</span></div>
+  <div class="emblem">${emblem}</div>
   <div class="cname">${esc(d.name)}</div>
   <div class="badge">${esc(d.badge)}</div>
   <h1>${esc(d.headline)}</h1>
   <p class="sub">${esc(d.sub)}</p>
-  <a class="btn" href="${esc(safeLink(d.link))}" target="_blank" rel="noopener">${PLANE}<span>${esc(d.button)}</span></a>
+  ${joinBtn}
   <div class="divider"></div>
   <div class="feats">${feats}</div>
   <div class="foot">${esc(d.name)} &middot; POWERED BY GDX STORE</div>
@@ -185,12 +219,13 @@ function renderLandingTemplate(key, input) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(d.headline)} - ${esc(tpl.name)}</title>
-<style>${BASE_CSS}${THEMES[key]}${RESP_CSS}</style>
+<title>${live ? esc(d.name) : esc(d.headline) + ' - ' + esc(tpl.name)}</title>
+${live ? '<meta name="robots" content="noindex">' : ''}
+<style>${BASE_CSS}${THEMES[key]}${RESP_CSS}${live ? LIVE_CSS : ''}</style>
+${live && live.head ? live.head : ''}
 </head>
-<body class="t-${esc(key)}">${body}</body>
+<body class="t-${esc(key)}">${body}${live && live.bodyEnd ? live.bodyEnd : ''}</body>
 </html>`;
 }
 
-module.exports = { LANDING_TEMPLATES, findTemplate, renderLandingTemplate };
-const { initProjectSchema } = require('./project-schema'); 
+module.exports = { LANDING_TEMPLATES, findTemplate, renderLandingTemplate, safeImg };

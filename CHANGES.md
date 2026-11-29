@@ -1,77 +1,37 @@
-# v3.1 — create-flow regression fixed (read this first)
+# v4 — landing pages, templates, logo upload, edit, analytics, bot error (read this first)
 
-## What I broke and fixed
-1. **"Create Landing Page" did nothing — my bug.** In v3 I removed the headline / button-text / guide fields from the form, but `clientValidate()` still ran `o.headline.length`, `o.buttonText.length`, `o.guidePoints.length`. Those were now `undefined`, so the click threw a TypeError before any request was sent. Fixed (those checks removed). My earlier tests never clicked the real form, which is why I missed it; the new browser test does.
-2. **Channel URL field.** Honest note: in the original code (`_original_backup/projects-ui.js`) there was no field called "Channel URL" — the fields were Channel ID, Channel/community name and Channel *image* URL. Since you want it, it now exists: optional "Channel URL" in create AND edit, saved in a new `projects.channel_url` column, shown in the page details and returned by the API. Accepts `https://t.me/x`, `t.me/x`, `@x`, `t.me/+invite`; normalised to `https://t.me/...`; anything else is rejected with a message. It is never printed on the public landing page (name + JOIN NOW only). Channel Name and Image URL are unchanged.
-3. **`toast()`** fell back to a blocking `alert()` when the host page has no `#toast` element (froze my test browser). It now creates its own element.
-4. **Migration hardening:** critical columns (`channel_url`, `source_type`, `project_history`) are created first; optional steps (orders link, require_fbclid reset) are isolated, so one failing statement can never block page creation. Dry-run against a fake DB with a forced failure: finishes normally.
-Other v3 changes were re-checked for breakage (details/edit/pause/resume/delete/check-connection/download-HTML/orders/restart persistence): nothing else was broken.
+## What was in the upload / what was NOT
+Received: `server.js, projects.js, projects-ui.js, project-schema.js, integrations.js, landing-page.js, landing-templates.js, package.json, CHANGES.md, CHANGES_v2.md`, the preview screen recording and the analytics screenshot.
+**Not received (so not inspected, not changed):** `index.html`, `secure.js`, `landing.html`, `project-theme.js`, `logo.png`, and the earlier `tests/` folder. The GitHub link could not be read from my environment (fetch rate-limited, no internet in the sandbox). Keep your own copies of those files.
+Originals are untouched in `_original_backup/`.
 
-## What was actually tested (executed)
-- `node tests/run.js`: **R1 24/24, R2 19/19, R3 21/21 = 64 tests** (real code, mocked Telegram/Meta, in-memory store).
-- `tests/browser/create-flow-e2e.js` (headless Chrome driving the real dashboard JS + public page JS against the real server routes, mocked DB/Telegram/Meta), **all PASS**: fill and submit the create form → page created, saved, details opened; validation errors shown; Channel URL saved/shown/edited; server restart + refresh → page still listed; public page opens (ad URL and direct URL); JOIN NOW click recorded and sends **no** Subscribe; real `chat_join_request` webhook → saved in DB first, then exactly one Subscribe with campaign / ad set / ad / UTM / fbclid / landing_page_id/url; duplicate webhook ignored; direct visitor's Join Request saved but not sent to Meta; dashboard analytics numbers; order exists; CHECK CONNECTION, PAUSE, RESUME, DELETE work; no JavaScript errors.
-- Static check: SQL placeholder counts of insertProject / upsertVisitor / insertJoinEvent match their parameter lists.
+## Files changed
+`landing-templates.js`, `landing-page.js`, `projects.js`, `projects-ui.js`, `project-schema.js` (+ new `tests/`). **Unchanged, byte-identical:** `server.js`, `integrations.js`. The Telegram webhook route, `handleJoinRequest`, `sendWithRetry`, `eventFromJoin` (Join Request -> DB -> Meta Subscribe, dedup, retry) are byte-identical to the original.
+
+## What changed
+1. **Preview = published page.** `renderProjectPage` now calls the same `renderLandingTemplate` used by `/preview/landing/:key`. The old "channel name + JOIN NOW only" page is gone. Live pages add only: the tracked `<button data-join>`, Pixel (PageView/ViewContent), optional Turnstile, spinner/toast. Design CSS is identical (tested; computed styles compared in a browser).
+2. **Your Services -> Your Landing Pages.** Services is a short menu with one "Your Landing Pages" entry (+ non-landing services). The new screen shows totals, a 14-day chart, best performer, a search box and one card per page: name, channel, design, status, EDIT, ANALYTICS, COPY LINK, PREVIEW; Back works at every level.
+3. **Four design cards** (thumbnail, name, PREVIEW, BUY NOW) inside "+ NEW LANDING PAGE". Preview is a full-screen view with Back and creates nothing. BUY NOW saves the selection (`/api/landing/select`) and continues into the existing create form with that design. **Your own selection screen inside `index.html` was not available, so I could not change it**; the new cards live in the overlay. If you want them on the main screen, `index.html` must call `GDXProjects.openList()` / the cards flow, or send me that file.
+4. **Logo upload** replaces the Image URL field (create + edit): type + size check (PNG/JPG/WebP, max 1 MB), preview before saving, stored in PostgreSQL (`project_logos`), served from `/p/<id>/logo` with `nosniff` + CSP, type checked by magic bytes (SVG refused). Old pages keep their saved https image link.
+5. **Edit**: landing page name (new, optional), channel name, channel URL, logo (replace/remove), Pixel ID, new CAPI token (blank keeps the saved one; a changed Pixel/token is checked with Meta before saving), test event code, design, Turnstile. Bot and channel cannot be changed.
+6. **Analytics** (per page, reference style): Total/Today visitors, Total/Today clicks, JOIN NOW clicks, Join Requests, Clicked but Left; Conversion / Join Request / Left rates (CTR removed). Download HTML, Send Test Event and Recent Activity removed (backend routes `/html` and `/test-event` still exist, owner-only, unused by the UI). Kept: Bot & Channel Connection, Check Connection, Campaign Visitors (breakdown), Funnel, CAPI delivery counts, "Recent Meta (CAPI) results".
+   Definitions: *Visitors* = unique visitors (page views shown under it). *Total Clicks* = every tracked JOIN NOW tap. *JOIN NOW Clicks* = people who tapped. *Join Requests* = rows in `join_events` (real `chat_join_request`, saved before Meta is called). *Clicked but Left* = tapped, no Join Request, and the last tap is older than the window (default 60 min = 30 min invite-link life + 30 min grace; `JOIN_ATTRIBUTION_WINDOW_MIN`). A request that arrives later is never "left". Taps still inside the window are "pending", shown separately. *Left Rate* = left / (joined + left).
+7. **Bot assignment.** See below.
+8. Schema (additive, automatic at start): `projects.page_name`, table `project_logos`; optional index change via env flag. Nothing dropped by default.
+9. Removed the theme (accent/background) card from the form: the four designs are fixed to match your recording. Stored theme values are untouched.
+
+## Bot assignment: root cause (from the code, NOT confirmed against your live DB)
+Two separate database rules exist: **one bot = one page** (`ux_projects_bot`, global, correct) and **one page per (owner, channel)** (`ux_projects_owner_channel`). When the second rule fired, the code answered "This bot or channel is already used in another project." under the *bot token* field, so a brand-new bot looked blocked. A new bot for a channel you already use hits exactly that. Now: a reused bot is refused with a message that says so (naming your own page, never someone else's); a channel you already use is reported as a **channel** problem on the Channel ID field. Real duplicate protection is unchanged. If you want several pages on one channel with different bots, set `ALLOW_MULTI_PAGE_PER_CHANNEL=1` (drops only that index; the bot rule stays). Check your data: `SELECT public_id, owner_telegram_id, bot_id, bot_username, channel_id FROM projects;`.
+
+## Tests actually run
+- `node tests/run.js`: **41/41** (real code; mocked Telegram/Meta, in-memory store, test-only `secure` stub): renderer parity x4, logo safety, analytics formulas, three bot identities across users, channel/bot conflict messages, logo upload/limits/ownership/rate limit, edit + Pixel/token checks, list isolation, no token in responses.
+- `tests/browser/e2e.py`: **67/67** in headless Chromium (mobile viewport) against the real route code + real dashboard JS: Services -> Landing Pages -> 4 cards -> previews + Back -> Buy Now -> validation -> logo checks/preview -> create -> analytics -> Check Connection -> list -> search -> Edit -> published page vs preview -> attribution payloads (campaign/ad set/ad/UTM/fbclid, same session on JOIN NOW, Telegram redirect, unresolved macros discarded, preview sends nothing) -> refresh persistence -> pause/delete. Screenshots in `evidence/`.
 ## NOT tested (needs your environment)
-Real PostgreSQL (the SQL is only statically checked), live Meta, live Telegram, your real `index.html` / `secure.js` (not provided), real Telegram WebApp.
+Real PostgreSQL (new SQL: clicked-but-left CTE, overview query, migration, `project_logos`), real Telegram, real Meta CAPI/Pixel, your real `index.html`/`secure.js`, real Telegram WebApp, server restart on Railway, multi-user load. The earlier R1-R3 test files were not provided, so the join/CAPI regression suite was not re-run (that code is byte-identical to the original). Analytics numbers in browser tests are fixed test data.
+## Security: done / remaining
+Done: owner check on every new route (404 for others), logo magic-byte validation, 1 MB cap, upload rate limit, nosniff/CSP on logos, HTML-escaping, URL allow-list for images, tokens encrypted and never returned/logged, parameterised SQL. Not done / risks: no CSRF token (auth is Telegram initData header, not cookies), webhook/rate-limit code from before unchanged, no virus scan or image re-encoding of logos, `/health` etc. unchanged. Not "unhackable"; get a review before big ad spend.
 
 ---
-# v3 corrections — persistence, minimal page, open access, Your Services, Orders, history
-(v2 notes: CHANGES_v2.md. Originals of the first upload: `_original_backup/`.)
-
-**Still missing from your uploads:** `secure.js`, `index.html`, `landing.html`, `project-theme.js`, `logo.png`. Copy this folder's files over your repo; keep your own copies of those.
-Files changed in v3: `projects.js`, `projects-ui.js`, `landing-page.js`, `project-schema.js` (+ v2: `integrations.js`). `server.js` is unchanged.
-
-## 1. Why the landing page "disappeared"
-I could not see `index.html` or your database, so this is from the code. Findings:
-- **Nothing deleted it.** Pages live in the PostgreSQL `projects` table. The only deletion paths are your own DELETE, and a rollback *during creation* if Telegram's setWebhook fails (then you see an error, not a success).
-- **The page became unreachable.** The only way to the list was one button injected ONCE at load into `#landing .lp-head`. If `index.html` re-renders that header (e.g. after it loads your selected design) the button is gone, and there was no other entry. The list API also lived behind a screen you could only reach through that button.
-- Not verified on your live app. If pages are truly missing from the `projects` table after a restart, the cause is the database (e.g. DATABASE_URL pointing to a different/ephemeral DB), which this code can't detect: check `SELECT public_id, owner_telegram_id, created_at FROM projects;`.
-
-## 2. Permanent saving, fixed
-- Entry points are re-created by a MutationObserver whenever the host page re-renders. "Your Services" is also added to the bottom navigation (see §6 caveat).
-- Everything is read from PostgreSQL on every open (`GET /api/services`); no page state is kept in memory.
-- Saved per page: id, name, channel info, URL + ad-ready link (derived from the id), created/updated timestamps, status, encrypted bot/CAPI tokens. Analytics and history stay attached (`ON DELETE CASCADE` only if the page itself is deleted).
-- Creation is all-or-nothing: if Telegram setWebhook fails, nothing is kept (page and order). Duplicate bot/channel → 409, no second record.
-
-## 3. Landing page design
-Public page = emblem (channel image or initial) + **channel name** + **one JOIN NOW button**. Removed: headline, subtitle, About, What members get, Why join, FAQ, privacy accordion, footer, sticky bar, tag, micro-text. Same 4 theme palettes/fonts. Verified in headless Chrome at 390 px for all 4 designs.
-The creation form no longer asks for headline, subtitle, button text, description, guide points or the ad-only checkbox.
-Note: the removed privacy accordion explained Pixel/IP use to visitors. Check whether your ad/legal setup needs a privacy notice elsewhere.
-
-## 4. Direct URLs always open
-Cause: `require_fbclid` (default ON) made JOIN NOW answer "This page only works when opened from the ad". Removed the gate completely (server + form + DB default; existing rows set to false). Ad parameters are used only for attribution. Verified in Chrome: no params → view recorded, JOIN works, redirects to Telegram.
-- Unresolved Meta macros (`{{campaign.id}}`…) opened outside an ad are discarded, never stored.
-- Source is stored as `meta_ad` / `utm_campaign` / `organic` / `referral` / `direct`; nothing is invented.
-- **Decision for you to confirm:** a real Join Request from non-ad traffic is saved and counted but **not sent to Meta** (status `skipped`), so Meta never receives a conversion that wasn't an ad conversion.
-
-## 5. One link per landing page
-Shown everywhere as the single "link": `<domain>/p/<id>?landing_page_id=<id>&campaign_id={{campaign.id}}&campaign_name={{campaign.name}}&adset_id=…&adset_name=…&ad_id=…&ad_name=…&utm_source={{site_source_name}}&utm_medium={{placement}}&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}`.
-Meta fills the macros and appends `fbclid`. I removed the hard-coded `utm_source=facebook&utm_medium=paid`, otherwise a link shared on WhatsApp would be mislabeled as a paid Facebook visit. Preview is a button (tracking off), not a second link. Campaign A and B on the same page stay separate (first-touch per visitor session, stored per visit and copied onto each Join Request).
-
-## 6. Your Services
-Bottom-nav item "Your Services" (cloned from the Orders item so it matches) + hero button; opens a screen with tabs YOUR SERVICES | ORDERS. Each landing page card: name, ID, status, created date, link, COPY LINK, PREVIEW, ANALYTICS. "Other services" lists real non-landing orders only; nothing is invented.
-**Caveat:** I don't have `index.html`, so nav injection finds the Orders item by its text and clones it. Tested on a mock nav with Home / Landing Page / Orders / Account, not on your real one. If it doesn't appear, add `onclick="GDXProjects.openServices()"` to a nav item.
-
-## 7. Orders
-- Every landing page created from now on creates a real order (service "Landing Page - <name>", amount 0.00 because creation isn't charged in your code, status completed), linked by `orders.project_id`, one per page. Old pages are NOT back-filled; they appear only in Your Services.
-- Orders tab: order id (GDX-000123), service, date, status, landing page ID + link, COPY LINK, VIEW DETAILS. Detail: the full analytics + campaign breakdown + history of that page. Only the buyer can open an order (404 otherwise). Deleting a page keeps its order.
-- I did not modify your existing Orders screen (it lives in `index.html`); the new Orders tab is in the overlay. `GET /api/orders` is unchanged.
-
-## 8. Analytics and history
-Overview, rates (formulas shown on screen), funnel (Telegram Opened and Confirmed Members = Unavailable), breakdown by Source / Campaign / Ad set / Ad / UTM*, CAPI counts incl. skipped. History (`GET /api/projects/:id/history`, also in details): created, updated, page opened, JOIN NOW clicked, Join Request received, Meta Subscribe sent / failed / will retry / skipped, order created — real records with timestamps, owner-only. New table `project_history`; clicks/views/joins come from their own tables.
-
-## 9. Attribution and Subscribe trigger
-Visit (view event, first-touch attribution) → JOIN NOW (click event; one unique invite link per visitor session) → Telegram `chat_join_request` found **by invite-link hash**, not by the browser → row saved in `join_events` → **only then** Subscribe to Meta, and only if the visitor came from a Meta ad (fbclid / fbc / campaign / ad set / ad id). Never on view, click, link opening or link creation. One row/Subscribe per user per channel; failures stay saved and are retried (v2 worker).
-
-## 10. Migration (automatic at startup, additive)
-`visitors.source_type`; `projects.require_fbclid` default false + existing rows set false; `projects.headline` default ''; new table `project_history`; `orders.project_id` (+ unique index per page). No table dropped.
-
-## 11. Tests (executed)
-`node tests/run.js` → **R1 24/24, R2 19/19, R3 18/18 (61 tests)**: real code vs mocks (fake router, in-memory store, mocked Telegram/Meta, test-only secure stub).
-R3 covers: create with minimal fields; **restart persistence** (new server instance, same DB); saved fields; no duplicates; rollback; minimal page markup; direct URL / junk params / macros always 200; direct visitor join saved but not sent to Meta; macro stripping; source classification; ad attribution per campaign; Your Services; Orders + detail + cross-user 404; old pages without orders; deleted page keeps order; history; cross-user on every endpoint; repeat clicks/drop-off/duplicate webhook/Meta failure/DB failure.
-Browser (headless Chrome, `tests/browser/`): the real page JS (direct, Meta-ad URL, unresolved macros → correct payloads and Telegram redirect) and the real dashboard JS against the real server routes (nav injection, re-injection after host re-render, Services, detail, Orders, order detail): no script errors.
-
-## 12. NOT TESTED
-- Real PostgreSQL (new SQL: history UNION, orders join, migration) — staging first.
-- Live Meta + Telegram (Pixel validation, Subscribe delivery, real chat_join_request, real invite links).
-- Your real `index.html` (nav placement, existing Orders screen), real Telegram WebApp, real `secure.js`.
+# Merge notes (this build)
+Merged onto the real repo (`index.html`, `secure.js`, `landing.html` present). See PROGRESS.md. Changes beyond v4: index.html "YOUR SERVICES · YOUR LANDING PAGES" button;
+projects-ui.js no longer adds a 5th nav tab; `scripts/staging-verify.js` + `npm run staging:verify`.

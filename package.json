@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node tests/run.js"
+    "test": "node tests/run.js",
+    "staging:verify": "node scripts/staging-verify.js"
   },
   "dependencies": {
     "express": "^4.19.2",

@@ -475,7 +475,7 @@ nav{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-b
 
     <div class="strip-title">CHOOSE A DESIGN</div>
     <div class="strip" id="lpGallery"></div>
-    <div class="soon">Editing, publishing and your own page link are coming next.</div>
+    <button class="btn-ghost wide" type="button" id="openServices">YOUR SERVICES &middot; YOUR LANDING PAGES</button>
   </section>
 
   <!-- ===================== ORDERS ===================== -->
@@ -1161,6 +1161,15 @@ nav{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-b
     loadProjectsUi(function(ok){
       if (ok) window.GDXProjects.open(selectedKey);
       else toast('The project form could not be loaded. Make sure projects-ui.js is uploaded to the server.', 'err');
+    });
+  });
+
+  // ----- YOUR SERVICES -> Your Landing Pages (separate management screen in projects-ui.js) -----
+  var osBtn = document.getElementById('openServices');
+  if (osBtn) osBtn.addEventListener('click', function(){
+    loadProjectsUi(function(ok){
+      if (ok) window.GDXProjects.openList();
+      else toast('Your Landing Pages could not be loaded. Please try again.', 'err');
     });
   });
 

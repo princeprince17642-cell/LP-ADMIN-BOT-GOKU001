@@ -39,7 +39,12 @@ async function initProjectSchema(pool) {
     await pool.query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS content JSONB NOT NULL DEFAULT '{}'::jsonb`);
     // One bot = one project (a Telegram bot can have only one webhook)
     await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_bot ON projects (bot_id)`);
-    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_owner_channel ON projects (owner_telegram_id, channel_id)`);
+    // One page per (owner, channel). Opt-out for several pages on one channel with DIFFERENT bots: ALLOW_MULTI_PAGE_PER_CHANNEL=1.
+    // (The bot rule above is never relaxed: a Telegram bot has only one webhook.) Wrapped so a failure can never stop startup.
+    try {
+        if (process.env.ALLOW_MULTI_PAGE_PER_CHANNEL === '1') await pool.query(`DROP INDEX IF EXISTS ux_projects_owner_channel`);
+        else await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_owner_channel ON projects (owner_telegram_id, channel_id)`);
+    } catch (e) { console.error('Schema step skipped (ux_projects_owner_channel):', e.message); }
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects (owner_telegram_id)`);
 
     // A visitor = one browser session. Attribution is saved at the FIRST visit and never overwritten.
@@ -199,6 +204,17 @@ async function initProjectSchema(pool) {
     // ---- v3 (additive, idempotent). Critical columns first; optional steps are isolated so ONE failure can never block page creation. ----
     await pool.query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS channel_url TEXT NOT NULL DEFAULT ''`);
     await pool.query(`ALTER TABLE visitors ADD COLUMN IF NOT EXISTS source_type TEXT NOT NULL DEFAULT ''`);
+    // ---- v4 (additive, idempotent): landing page name + uploaded channel logos ----
+    await pool.query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS page_name TEXT NOT NULL DEFAULT ''`);
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS project_logos (
+            project_id  BIGINT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+            mime        TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg', 'image/webp')),
+            data        BYTEA NOT NULL,
+            size        INTEGER NOT NULL,
+            updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    `);
     await pool.query(`ALTER TABLE projects ALTER COLUMN headline SET DEFAULT ''`);
     await pool.query(`
         CREATE TABLE IF NOT EXISTS project_history (

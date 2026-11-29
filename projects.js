@@ -19,6 +19,11 @@ const { sha256 } = secure;
 
 // ---------------- Settings ----------------
 const LINK_TTL_MIN = 30;           // invite links expire after 30 minutes
+// A JOIN NOW click only counts as "clicked but left" after this many minutes with no Join Request (link lifetime + 30 min grace
+// for a slow Telegram webhook). Clicks younger than this are "still pending", never "left". Override: JOIN_ATTRIBUTION_WINDOW_MIN.
+const LEFT_WINDOW_MIN = Math.max(LINK_TTL_MIN + 1, Math.min(1440, parseInt(process.env.JOIN_ATTRIBUTION_WINDOW_MIN, 10) || (LINK_TTL_MIN + 30)));
+const MULTI_PAGE_PER_CHANNEL = process.env.ALLOW_MULTI_PAGE_PER_CHANNEL === '1';
+const LOGO_MAX_BYTES = 1024 * 1024;   // uploaded channel logo: 1 MB, PNG / JPEG / WebP only
 const MAX_PROJECTS_PER_USER = 20;
 const MIN_VISIT_AGE_MS = 1000;     // a real person needs at least ~1s on the page
 const LIMIT_LINKS_PER_IP = 20;     // invite links per IP per 10 minutes
@@ -156,6 +161,15 @@ function buildTrackingUrl(baseUrl, landingPageId, extra) {
 
 function bad(field, message) { throw new UserError(message, field); }
 
+// Real file type from the first bytes. SVG and everything else is refused on purpose (scripts inside SVG = XSS).
+function sniffImage(buf) {
+    if (!Buffer.isBuffer(buf) || buf.length < 12) return null;
+    if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+    if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+    if (buf.slice(0, 4).toString('latin1') === 'RIFF' && buf.slice(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+    return null;
+}
+
 function validateProjectInput(body, partial, findTemplate) {
     const b = body || {};
     const out = {};
@@ -185,6 +199,21 @@ function validateProjectInput(body, partial, findTemplate) {
         const v = clean(b.channelName, 80);
         if (v.length < 2 || v.length > 60) bad('channelName', 'Channel name must be 2 to 60 characters.');
         out.channelName = v;
+    }
+    if (has('pageName') || !partial) {      // internal landing-page name (shown in "Your Landing Pages"); falls back to the channel name
+        const v = clean(b.pageName, 80);
+        if (v.length > 60) bad('pageName', 'Landing page name can be up to 60 characters.');
+        out.pageName = v;
+    }
+    if (partial && has('pixelId')) {
+        const v = clean(b.pixelId, 30);
+        if (!RE.pixelId.test(v)) bad('pixelId', 'Pixel ID must be 8 to 20 digits (copy it from Meta Events Manager).');
+        out.pixelId = v;
+    }
+    if (partial && has('capiToken') && clean(b.capiToken, 700)) {      // blank = keep the saved token
+        const v = clean(b.capiToken, 700);
+        if (!RE.capiToken.test(v)) bad('capiToken', 'The CAPI access token looks incomplete. Paste the full token from Events Manager.');
+        out.capiToken = v;
     }
     if (need('channelUrl')) {      // optional Telegram channel link; stored as https://t.me/...
         let v = clean(b.channelUrl, 200);
@@ -280,7 +309,9 @@ const STAT_FIELDS = ['page_views', 'join_clicks', 'link_requests', 'links_issued
 // Pure function: turns the raw SQL rows into the analytics object. All formulas live here (unit-tested).
 function shapeAnalytics(raw) {
     const n = (x) => Number(x || 0);
-    const { tz, ev, jr, drop, other, breakdownRows, recent } = raw;
+    const { tz, ev, jr, other, breakdownRows, recent } = raw;
+    // `clk` = per-visitor click outcome (see getAnalytics). Older callers that still pass `drop` keep working.
+    const clk = raw.clk || { clickers: ev.join_clicks, today_clickers: 0, joined: 0, left_n: raw.drop ? raw.drop.total : 0, pending: 0 };
     const breakdowns = {};
     Object.keys(breakdownRows).forEach(key => {
         const { a, b } = breakdownRows[key];
@@ -292,36 +323,46 @@ function shapeAnalytics(raw) {
             .map(o => Object.assign(o, { unattributed: o.key === '', conversionRate: pct(o.joinRequests, o.visitors) }))
             .sort((x, y) => (y.joinRequests - x.joinRequests) || (y.visits - x.visits)).slice(0, 50);
     });
-    const totals = { pageViews: n(ev.page_views), uniqueVisitors: n(ev.unique_visitors), joinClicks: n(ev.join_clicks),
-        joinRequests: n(jr.join_requests), clicksWithoutJoinRequest: n(drop.total) };
-    const today = { pageViews: n(ev.today_page_views), uniqueVisitors: n(ev.today_unique_visitors), joinClicks: n(ev.today_join_clicks),
-        joinRequests: n(jr.today_join_requests), clicksWithoutJoinRequest: n(drop.today) };
+    const eligible = n(clk.joined) + n(clk.left_n);     // clickers whose outcome is final: joined, or the window ran out
+    const totals = {
+        pageViews: n(ev.page_views), uniqueVisitors: n(ev.unique_visitors),
+        totalClicks: n(ev.join_clicks),            // every tracked JOIN NOW tap
+        joinClicks: n(clk.clickers),               // people who tapped JOIN NOW (repeat taps count once)
+        joinRequests: n(jr.join_requests),
+        clickedButLeft: n(clk.left_n), clickedPending: n(clk.pending), eligibleClicks: eligible,
+        clicksWithoutJoinRequest: n(clk.left_n) + n(clk.pending)     // kept for older clients
+    };
+    const today = {
+        pageViews: n(ev.today_page_views), uniqueVisitors: n(ev.today_unique_visitors),
+        totalClicks: n(ev.today_join_clicks), joinClicks: n(clk.today_clickers), joinRequests: n(jr.today_join_requests)
+    };
     return {
         timezone: tz, since: 'Counted from the day tracking events were enabled; older traffic only exists in the 30-day counters.',
+        leftWindowMinutes: LEFT_WINDOW_MIN,
         totals, today,
         confirmedMembers: null,      // Not independently verifiable: the webhook only receives join REQUESTS, not approvals.
         otherJoinRequests: n(other.n),
         rates: {
             conversionRate: pct(totals.joinRequests, totals.uniqueVisitors),
-            ctr: pct(totals.joinClicks, totals.pageViews),
-            joinRequestRate: pct(totals.joinRequests, totals.joinClicks)
+            joinRequestRate: pct(totals.joinRequests, totals.joinClicks),
+            leftRate: pct(totals.clickedButLeft, eligible)
         },
         rateDefinitions: {
-            conversionRate: 'Actual Telegram Join Requests / Unique Visitors x 100',
-            ctr: 'JOIN NOW clicks / Page Views x 100',
-            joinRequestRate: 'Actual Telegram Join Requests / JOIN NOW clicks x 100',
-            clicksWithoutJoinRequest: 'Unique visitors who pressed JOIN NOW and have no Join Request (repeat clicks count once)'
+            conversionRate: 'Actual Telegram Join Requests / Visitors x 100',
+            joinRequestRate: 'Actual Telegram Join Requests / JOIN NOW Clicks x 100',
+            leftRate: 'Clicked but Left / Eligible JOIN NOW Clicks x 100 (eligible = clickers who joined, or whose ' + LEFT_WINDOW_MIN + '-minute window has ended)',
+            clickedButLeft: 'People who pressed JOIN NOW but sent no Join Request within ' + LEFT_WINDOW_MIN + ' minutes. Someone whose request arrives later is never counted as left.'
         },
         funnel: [
             { key: 'visits', label: 'Landing Page Visits', value: totals.pageViews },
-            { key: 'clicks', label: 'JOIN NOW Clicks', value: totals.joinClicks },
+            { key: 'clicks', label: 'JOIN NOW Clicks', value: totals.totalClicks },
             { key: 'telegram_opened', label: 'Telegram Opened', value: null, note: 'Not measurable: the browser cannot tell whether Telegram opened.' },
             { key: 'join_requests', label: 'Actual Telegram Join Requests', value: totals.joinRequests },
             { key: 'confirmed', label: 'Confirmed Channel Members', value: null, note: 'Unavailable: not independently verifiable with join-request webhooks.' }
         ],
         capi: { sent: n(jr.capi_sent), failed: n(jr.capi_failed), pendingRetry: n(jr.capi_pending_retry), pending: n(jr.capi_pending), skipped: n(jr.capi_skipped) },
         breakdowns,
-        recent: recent.map(r => ({ type: r.type, at: r.occurred_at, campaignName: r.campaign_name || '', campaignId: r.campaign_id || '', utmSource: r.utm_source || '', sourceType: r.source_type || '', capiStatus: r.capi_status || undefined }))
+        recent: (recent || []).map(r => ({ type: r.type, at: r.occurred_at, campaignName: r.campaign_name || '', campaignId: r.campaign_id || '', utmSource: r.utm_source || '', sourceType: r.source_type || '', capiStatus: r.capi_status || undefined }))
     };
 }
 
@@ -386,24 +427,39 @@ function createPgStore(getPool) {
             const r = await one(`SELECT COUNT(*) AS c FROM projects WHERE owner_telegram_id = $1`, [ownerId]);
             return Number(r.c);
         },
-        async botTaken(botId) {
-            return !!(await one(`SELECT 1 AS x FROM projects WHERE bot_id = $1`, [botId]));
+        // Who holds this bot right now? null = free. (Used for an accurate message: your own page vs. someone else's.)
+        async botHolder(botId) {
+            return one(`SELECT public_id, owner_telegram_id, channel_name, page_name FROM projects WHERE bot_id = $1`, [botId]);
         },
+        async botTaken(botId) { return !!(await this.botHolder(botId)); },
+        async channelHolder(ownerId, channelId) {
+            return one(`SELECT public_id, bot_username, channel_name, page_name FROM projects WHERE owner_telegram_id = $1 AND channel_id = $2`, [ownerId, channelId]);
+        },
+        async saveLogo(projectId, mime, data) {
+            await q(`INSERT INTO project_logos (project_id, mime, data, size, updated_at) VALUES ($1,$2,$3,$4,NOW())
+                     ON CONFLICT (project_id) DO UPDATE SET mime = EXCLUDED.mime, data = EXCLUDED.data, size = EXCLUDED.size, updated_at = NOW()`,
+                [projectId, mime, data, data.length]);
+        },
+        async getLogoByPublicId(publicId) {
+            return one(`SELECT l.mime, l.data FROM project_logos l JOIN projects p ON p.id = l.project_id WHERE p.public_id = $1`, [publicId]);
+        },
+        async deleteLogo(projectId) { await q(`DELETE FROM project_logos WHERE project_id = $1`, [projectId]); },
         insertProject: (p) => one(
             `INSERT INTO projects (public_id, owner_telegram_id, status, template_key, theme, content, channel_name, headline,
                 button_text, image_url, pixel_id, capi_token_enc, test_event_code, bot_token_enc, bot_id, bot_username,
-                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, validated_at)
-             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,NOW())
+                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, validated_at)
+             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
              RETURNING *`,
             [p.publicId, p.ownerId, p.templateKey, JSON.stringify(p.theme), JSON.stringify(p.content), p.channelName, p.headline,
              p.buttonText, p.imageUrl, p.pixelId, p.capiTokenEnc, p.testEventCode, p.botTokenEnc, p.botId, p.botUsername,
-             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '']),
+             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '']),
         async markWebhook(id) { await q(`UPDATE projects SET webhook_set_at = NOW() WHERE id = $1`, [id]); },
         async deleteById(id) { await q(`DELETE FROM projects WHERE id = $1`, [id]); },
         async updateOwned(publicId, ownerId, patch) {
             const map = { templateKey: 'template_key', channelName: 'channel_name', channelUrl: 'channel_url', headline: 'headline', buttonText: 'button_text',
                 imageUrl: 'image_url', testEventCode: 'test_event_code', requireFbclid: 'require_fbclid',
-                turnstileEnabled: 'turnstile_enabled', status: 'status', theme: 'theme', content: 'content' };
+                turnstileEnabled: 'turnstile_enabled', status: 'status', theme: 'theme', content: 'content',
+                pageName: 'page_name', pixelId: 'pixel_id', capiTokenEnc: 'capi_token_enc' };
             const sets = []; const vals = [publicId, ownerId];
             Object.keys(patch).forEach(k => {
                 if (!map[k]) return;
@@ -532,13 +588,22 @@ function createPgStore(getPool) {
                         COUNT(*) FILTER (WHERE status = 'pending') AS capi_pending,
                         COUNT(*) FILTER (WHERE status = 'skipped') AS capi_skipped
                  FROM join_events WHERE project_id = $1`, [projectId, tz]);
-            // Visitors who pressed JOIN NOW but never sent a Join Request (a visitor with 3 clicks counts once)
-            const drop = await one(
-                `SELECT COUNT(DISTINCT e.visitor_id) AS total,
-                        COUNT(DISTINCT e.visitor_id) FILTER (WHERE e.created_at >= ${D}) AS today
-                 FROM track_events e
-                 WHERE e.project_id = $1 AND e.kind = 'click'
-                   AND NOT EXISTS (SELECT 1 FROM join_events j WHERE j.project_id = $1 AND j.visitor_id = e.visitor_id)`, [projectId, tz]);
+            // One row per visitor who pressed JOIN NOW (3 clicks by one person = 1). A visitor is
+            //   joined  = has a Join Request matched to them (at ANY time: a late request is never "left"),
+            //   left    = no Join Request and the last click is older than the attribution window,
+            //   pending = no Join Request yet but still inside the window (could still arrive).
+            const clk = await one(
+                `WITH c AS (SELECT visitor_id, MAX(created_at) AS last_click FROM track_events
+                            WHERE project_id = $1 AND kind = 'click' GROUP BY visitor_id),
+                      s AS (SELECT c.visitor_id, c.last_click,
+                                   EXISTS (SELECT 1 FROM join_events j WHERE j.project_id = $1 AND j.visitor_id = c.visitor_id) AS joined
+                            FROM c)
+                 SELECT COUNT(*) AS clickers,
+                        COUNT(*) FILTER (WHERE last_click >= ${D}) AS today_clickers,
+                        COUNT(*) FILTER (WHERE joined) AS joined,
+                        COUNT(*) FILTER (WHERE NOT joined AND last_click < NOW() - ($3::int * INTERVAL '1 minute')) AS left_n,
+                        COUNT(*) FILTER (WHERE NOT joined AND last_click >= NOW() - ($3::int * INTERVAL '1 minute')) AS pending
+                 FROM s`, [projectId, tz, LEFT_WINDOW_MIN]);
             const other = await one(`SELECT COALESCE(SUM(unattributed_join_requests),0) AS n FROM project_stats_daily WHERE project_id = $1`, [projectId]);
 
             const breakdownRows = {};
@@ -563,7 +628,27 @@ function createPgStore(getPool) {
             }
 
             const recent = await this.getHistory(projectId, 25);
-            return shapeAnalytics({ tz, ev, jr, drop, other, breakdownRows, recent });
+            return shapeAnalytics({ tz, ev, jr, clk, other, breakdownRows, recent });
+        },
+
+        // Account-level overview for "Your Landing Pages". Everything is scoped to ONE owner.
+        async getOverview(ownerId, tz, days) {
+            const D = `(date_trunc('day', NOW() AT TIME ZONE $2::text) AT TIME ZONE $2::text)`;
+            const pages = (await q(
+                `SELECT p.public_id,
+                        (SELECT COUNT(*) FROM join_events j WHERE j.project_id = p.id) AS joins,
+                        (SELECT COUNT(*) FROM join_events j WHERE j.project_id = p.id AND j.created_at >= ${D}) AS joins_today,
+                        (SELECT COUNT(*) FROM track_events e WHERE e.project_id = p.id AND e.kind = 'click') AS clicks,
+                        (SELECT COUNT(DISTINCT e.visitor_id) FROM track_events e WHERE e.project_id = p.id) AS visitors,
+                        (SELECT MAX(j.created_at) FROM join_events j WHERE j.project_id = p.id) AS last_join
+                 FROM projects p WHERE p.owner_telegram_id = $1`, [ownerId, tz])).rows;
+            const series = (await q(
+                `SELECT to_char(d::date, 'YYYY-MM-DD') AS day, COUNT(j.id) AS joins
+                 FROM generate_series(((NOW() AT TIME ZONE $2::text)::date - ($3::int - 1))::timestamp, (NOW() AT TIME ZONE $2::text)::date::timestamp, INTERVAL '1 day') d
+                 LEFT JOIN join_events j ON (j.created_at AT TIME ZONE $2::text)::date = d::date
+                      AND j.project_id IN (SELECT id FROM projects WHERE owner_telegram_id = $1)
+                 GROUP BY d ORDER BY d`, [ownerId, tz, days])).rows;
+            return { pages, series };
         },
 
         async getStats(projectId, days) {
@@ -648,9 +733,12 @@ function mount(app, ctx) {
             status: p.status,
             templateKey: p.template_key,
             channelName: p.channel_name,
+            pageName: p.page_name || '',
+            displayName: p.page_name || p.channel_name,
             headline: p.headline,
             buttonText: p.button_text,
             imageUrl: p.image_url,
+            hasUploadedLogo: /^\/p\/[a-f0-9]{16}\/logo/.test(String(p.image_url || '')),
             content: p.content || {},
             theme: p.theme || {},
             pixelId: p.pixel_id,
@@ -958,8 +1046,18 @@ function mount(app, ctx) {
         if (ctx.mainBotId && String(ctx.mainBotId) === botIdFromToken) {
             bad('botToken', 'This is the GDX admin bot. Every project must use its own separate bot from @BotFather.');
         }
-        if (await store.botTaken(botIdFromToken)) {
-            throw new UserError('This bot is already connected to another project. Each project needs its own bot.', 'botToken', 409);
+        // Real duplicate protection stays: one bot = one page (a Telegram bot has ONE webhook). The message now says WHO holds it.
+        const holder = await store.botHolder(botIdFromToken);
+        if (holder) {
+            const mine = String(holder.owner_telegram_id) === String(ownerId);
+            throw new UserError(mine
+                ? `This bot is already connected to your landing page "${holder.page_name || holder.channel_name}". Use a different bot, or delete that page first.`
+                : 'This bot is already connected to another project. Use your own separate bot from @BotFather.', 'botToken', 409, 'bot_in_use');
+        }
+        // A DIFFERENT bot on a channel you already use is a separate rule (index ux_projects_owner_channel). It used to be reported as a bot problem.
+        if (!MULTI_PAGE_PER_CHANNEL) {
+            const ch = await store.channelHolder(ownerId, v.channelId);
+            if (ch) throw new UserError(`You already have a landing page for this channel ("${ch.page_name || ch.channel_name}", bot @${ch.bot_username}). Edit that page, or ask the server owner to set ALLOW_MULTI_PAGE_PER_CHANNEL=1 to allow several pages per channel.`, 'channelId', 409, 'channel_in_use');
         }
 
         const check = await integ.verifyBotAndChannel(v.botToken, v.channelId);
@@ -973,14 +1071,18 @@ function mount(app, ctx) {
         try {
             row = await store.insertProject({
                 publicId, ownerId, templateKey: v.templateKey, theme: v.theme, content: v.content,
-                channelName: v.channelName, headline: v.headline, buttonText: v.buttonText, imageUrl: v.imageUrl,
+                channelName: v.channelName, pageName: v.pageName || '', headline: v.headline, buttonText: v.buttonText, imageUrl: v.imageUrl,
                 pixelId: v.pixelId, capiTokenEnc: secure.encrypt(v.capiToken), testEventCode: v.testEventCode,
                 botTokenEnc: secure.encrypt(v.botToken), botId: botIdFromToken, botUsername: check.bot.username,
                 channelId: v.channelId, channelTitle: check.chat.title, webhookSecretHash: sha256(webhookSecret),
                 requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || ''
             });
         } catch (e) {
-            if (e && e.code === '23505') throw new UserError('This bot or channel is already used in another project.', 'botToken', 409);
+            if (e && e.code === '23505') {      // lost a race with another request: report the constraint that really fired
+                if (/owner_channel/.test(String(e.constraint || ''))) throw new UserError('You already have a landing page for this channel.', 'channelId', 409, 'channel_in_use');
+                if (/bot/.test(String(e.constraint || ''))) throw new UserError('This bot is already connected to another project.', 'botToken', 409, 'bot_in_use');
+                throw new UserError('This landing page already exists.', null, 409);
+            }
             throw e;
         }
 
@@ -1082,9 +1184,83 @@ function mount(app, ctx) {
         const p = await owned(req);
         const patch = validateProjectInput(req.body, true, ctx.findTemplate);
         if (patch.turnstileEnabled && !turnstileReady) patch.turnstileEnabled = false;
+        let pixel = null;
+        if ((patch.pixelId !== undefined && patch.pixelId !== p.pixel_id) || patch.capiToken) {
+            // a changed Pixel or a new token is checked with the same rules as creation BEFORE anything is saved
+            const token = patch.capiToken || secure.decrypt(p.capi_token_enc);
+            pixel = await integ.checkPixel(patch.pixelId || p.pixel_id, token, { testEventCode: patch.testEventCode !== undefined ? patch.testEventCode : p.test_event_code });
+            if (patch.capiToken) patch.capiTokenEnc = secure.encrypt(patch.capiToken);
+        }
+        delete patch.capiToken;
         const row = await store.updateOwned(p.public_id, req.tgUser.id, patch);
         await store.addHistory(p.id, 'updated', { fields: Object.keys(patch).filter(k => !/token/i.test(k)) });
+        res.json({ ok: true, project: serialize(row), pixelVerified: pixel ? pixel.verified : undefined, warning: pixel && pixel.warning ? pixel.warning : undefined });
+    }));
+
+    // ----- channel logo upload (PNG / JPEG / WebP, max 1 MB, stored in PostgreSQL, served from this app) -----
+    const uploadHits = new Map();
+    const rawParser = (ctx.express || require('express')).raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: LOGO_MAX_BYTES });
+    const rawLogo = (req, res, next) => rawParser(req, res, (err) => {
+        if (!err) return next();
+        const big = err.status === 413 || err.type === 'entity.too.large';
+        res.status(big ? 413 : 400).json({ ok: false, field: 'logo', error: big ? 'The logo is too large. Maximum size is 1 MB.' : 'Could not read the image. Use PNG, JPG or WebP.' });
+    });
+    app.post('/api/projects/:id/logo', auth, rawLogo, handle(async (req, res) => {
+        needReady();
+        const p = await owned(req);
+        const now = Date.now();
+        const hits = (uploadHits.get(req.tgUser.id) || []).filter(t => now - t < 60000);
+        if (hits.length >= 15) throw new UserError('Too many uploads. Please wait a minute.', 'logo', 429);
+        hits.push(now); uploadHits.set(req.tgUser.id, hits);
+        const buf = req.body;
+        if (!Buffer.isBuffer(buf) || !buf.length) throw new UserError('Choose an image file (PNG, JPG or WebP).', 'logo');
+        if (buf.length > LOGO_MAX_BYTES) throw new UserError('The logo is too large. Maximum size is 1 MB.', 'logo', 413);
+        const mime = sniffImage(buf);
+        if (!mime) throw new UserError('This file is not a PNG, JPG or WebP image.', 'logo');
+        await store.saveLogo(p.id, mime, buf);
+        const row = await store.updateOwned(p.public_id, req.tgUser.id, { imageUrl: `/p/${p.public_id}/logo?v=${Date.now()}` });
+        await store.addHistory(p.id, 'updated', { fields: ['logo'] });
         res.json({ ok: true, project: serialize(row) });
+    }));
+    app.delete('/api/projects/:id/logo', auth, handle(async (req, res) => {
+        needReady();
+        const p = await owned(req);
+        await store.deleteLogo(p.id);
+        const row = await store.updateOwned(p.public_id, req.tgUser.id, { imageUrl: '' });
+        await store.addHistory(p.id, 'updated', { fields: ['logo_removed'] });
+        res.json({ ok: true, project: serialize(row) });
+    }));
+    app.get('/p/:publicId/logo', handle(async (req, res) => {
+        const l = ctx.isDbReady() && RE.publicId.test(String(req.params.publicId)) ? await store.getLogoByPublicId(req.params.publicId) : null;
+        if (!l) return res.status(404).end();
+        res.set({ 'Content-Type': l.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': "default-src 'none'", 'Content-Disposition': 'inline' });
+        res.send(l.data);
+    }));
+
+    // ----- Your Landing Pages: this owner's pages + real totals (never another user's) -----
+    app.get('/api/landing-pages', auth, handle(async (req, res) => {
+        needReady();
+        const uid = req.tgUser.id;
+        const rows = await store.listOwned(uid);
+        const ov = await store.getOverview(uid, ANALYTICS_TZ, 14);
+        const byId = new Map(ov.pages.map(r => [r.public_id, r]));
+        const pages = rows.map(r => {
+            const o = serialize(r), s = byId.get(r.public_id) || {};
+            o.stats = { joins: Number(s.joins || 0), joinsToday: Number(s.joins_today || 0), clicks: Number(s.clicks || 0), visitors: Number(s.visitors || 0), lastJoinAt: s.last_join || null };
+            return o;
+        });
+        const sum = (k) => pages.reduce((a, x) => a + x.stats[k], 0);
+        const best = pages.slice().sort((a, b) => b.stats.joins - a.stats.joins)[0];
+        res.json({
+            ok: true, pages,
+            overview: {
+                timezone: ANALYTICS_TZ, totalPages: pages.length, activePages: pages.filter(x => x.status === 'active').length,
+                totalJoins: sum('joins'), todayJoins: sum('joinsToday'), totalClicks: sum('clicks'), visitors: sum('visitors'),
+                conversionRate: pct(sum('joins'), sum('visitors')),
+                series: ov.series.map(r => ({ day: r.day, joins: Number(r.joins) })),
+                best: best && best.stats.joins > 0 ? { id: best.id, name: best.displayName, joins: best.stats.joins } : null
+            }
+        });
     }));
 
     app.delete('/api/projects/:id', auth, handle(async (req, res) => {
@@ -1206,4 +1382,4 @@ function setup(app, deps) {
     };
 }
 
-module.exports = { mapHistory, classifySource, shapeAnalytics, setup, mount, normalizeAttribution, isBotUa, validateProjectInput, clientIp, createPgStore, buildTrackingUrl, pct };
+module.exports = { mapHistory, classifySource, shapeAnalytics, setup, mount, normalizeAttribution, isBotUa, validateProjectInput, clientIp, createPgStore, buildTrackingUrl, pct, sniffImage };

@@ -10,13 +10,11 @@
     { key: 'minimal-premium', name: 'Minimal Premium', tagline: 'Clean, light and refined' },
     { key: 'neon-tech', name: 'Neon Tech', tagline: 'Futuristic glowing neon style' }
   ];
-  var SWATCHES = ['#d4af37', '#ec4899', '#00e5ff', '#22c55e', '#3b82f6', '#f97316', '#a78bfa', '#ef4444'];
-  var BGS = [['template', 'Template default'], ['midnight', 'Midnight'], ['aurora', 'Aurora'], ['sunset', 'Sunset'], ['carbon', 'Carbon'], ['royal', 'Royal']];
   var FIELD_IDS = { templateKey: 'gp-tpl', pixelId: 'gp-pixel', capiToken: 'gp-capi', testEventCode: 'gp-test', botToken: 'gp-bot', channelId: 'gp-channel',
-    channelName: 'gp-name', channelUrl: 'gp-channelurl', headline: 'gp-headline', subtitle: 'gp-sub', buttonText: 'gp-button', imageUrl: 'gp-image', description: 'gp-desc', guidePoints: 'gp-guide', theme: 'gp-theme' };
+    channelName: 'gp-name', pageName: 'gp-pagename', channelUrl: 'gp-channelurl', logo: 'gp-logo' };
 
   var AD_PARAMS = 'campaign_id={{campaign.id}}&campaign_name={{campaign.name}}&adset_id={{adset.id}}&adset_name={{adset.name}}&ad_id={{ad.id}}&ad_name={{ad.name}}&utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}';
-  var root, body, titleEl, stack = [], cfg = null, lastKey = 'premium-dark', accent = '', bgStyle = 'template', verified = null;
+  var root, body, titleEl, stack = [], cfg = null, lastKey = 'premium-dark', verified = null;
 
   // ---------- helpers ----------
   function esc(v) {
@@ -127,6 +125,25 @@
   '.gp-tbl td{padding:8px 4px;border-top:1px solid rgba(255,255,255,.06);word-break:break-all}' +
   '.gp-code{margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(7,9,19,.75);border:1px solid rgba(59,130,246,.25);font:11.5px ui-monospace,Menlo,Consolas,monospace;color:#cbd5f0;word-break:break-all}' +
   '.gp-empty{padding:34px 16px;text-align:center;color:#7f8cab;font-size:13.5px}' +
+  '.gp-ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,#6366f1,#ec4899);flex:0 0 42px}' +
+  '.gp-hero{margin-bottom:12px;padding:18px;border-radius:22px;background:linear-gradient(150deg,rgba(236,72,153,.18),rgba(99,102,241,.1) 55%,rgba(11,17,32,.97));border:1px solid rgba(236,72,153,.28)}' +
+  '.gp-hero small,.gp-tile small{display:block;font-size:10px;font-weight:800;letter-spacing:.14em;color:#8b95b3}' +
+  '.gp-big{margin:6px 0 2px;font-size:40px;font-weight:900;line-height:1.05}' +
+  '.gp-tile{padding:14px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 65%);border:1px solid rgba(139,92,246,.22)}' +
+  '.gp-tile b{display:block;margin-top:5px;font-size:24px;font-weight:900}.gp-tile b em{font-style:normal;font-size:13px;font-weight:600;color:#7f8cab}' +
+  '.gp-tsub{margin-top:4px;font-size:11px;line-height:1.45;color:#7f8cab;font-weight:400}' +
+  '.gp-bars{display:flex;align-items:flex-end;gap:5px;height:84px;margin-top:6px}' +
+  '.gp-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}' +
+  '.gp-bar i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#ec4899,#8b5cf6);opacity:.8}' +
+  '.gp-bar small{font-size:8.5px;color:#7f8cab}' +
+  '.gp-prog{height:6px;margin-top:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.gp-prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ec4899,#8b5cf6)}' +
+  '.gp-rate{margin-top:12px;font-size:13px}.gp-rate b{font-size:15px}' +
+  '.gp-tcards{display:grid;grid-template-columns:1fr 1fr;gap:12px}' +
+  '.gp-tcard{padding:10px;border-radius:18px;border:1px solid rgba(139,92,246,.25);background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 65%);display:flex;flex-direction:column}' +
+  '.gp-tcard b{margin-top:10px;font-size:14px}.gp-tcard span{font-size:11px;color:#7f8cab;line-height:1.35;margin-top:2px}' +
+  '.gp-thumb{position:relative;height:190px;border-radius:12px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.08)}' +
+  '.gp-thumb iframe{position:absolute;top:0;left:0;width:390px;height:620px;border:0;transform:scale(.4);transform-origin:0 0;pointer-events:none}' +
+  '.gp-pv{height:calc(100vh - 210px);min-height:380px;border-radius:16px;overflow:hidden;border:1px solid rgba(139,92,246,.3);background:#000}.gp-pv iframe{width:100%;height:100%;border:0;background:#fff}' +
   '.gp-hero-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1px solid rgba(139,92,246,.45);background:rgba(139,92,246,.1);color:#c4b5fd;font:800 12px inherit;letter-spacing:.12em;cursor:pointer}';
 
   function ensureDom() {
@@ -167,6 +184,9 @@
     body.scrollTop = 0;
     if (cur.screen === 'form') renderForm(cur.args);
     else if (cur.screen === 'list') renderList();
+    else if (cur.screen === 'pages') renderPages();
+    else if (cur.screen === 'designs') renderDesigns();
+    else if (cur.screen === 'preview') renderPreview(cur.args.key);
     else if (cur.screen === 'orders') renderOrders();
     else if (cur.screen === 'order') renderOrder(cur.args.id);
     else if (cur.screen === 'detail') renderDetail(cur.args.id);
@@ -181,23 +201,26 @@
   }
 
   // ---------- FORM (create + edit) ----------
+  var pendingLogo = null, removeLogo = false, logoObjUrl = '';
+  var LOGO_TYPES = ['image/png', 'image/jpeg', 'image/webp'], LOGO_MAX = 1024 * 1024;
+
+  function avatar(p, size) {
+    var s = size || 44, st = 'width:' + s + 'px;height:' + s + 'px;border-radius:50%;flex:0 0 ' + s + 'px;';
+    if (p && p.imageUrl) return '<img src="' + esc(p.imageUrl) + '" alt="" referrerpolicy="no-referrer" style="' + st + 'object-fit:cover;background:#111">';
+    var ch = (Array.from(String((p && (p.displayName || p.channelName)) || 'G').trim())[0] || 'G').toUpperCase();
+    return '<div style="' + st + 'display:grid;place-items:center;background:linear-gradient(135deg,#6366f1,#ec4899);font-weight:800">' + esc(ch) + '</div>';
+  }
+
   function renderForm(args) {
     var edit = !!args.project, p = args.project || {};
     var tpl = edit ? p.templateKey : (args.templateKey || lastKey);
-    accent = edit ? ((p.theme && p.theme.accent) || '') : '';
-    bgStyle = edit ? ((p.theme && p.theme.bg) || 'template') : 'template';
-    verified = null;
-    titleEl.textContent = edit ? 'EDIT PROJECT' : 'BUY NOW: CREATE YOUR PAGE';
-    var c = p.content || {};
-    var guide = (c.guidePoints || []).join('\n');
+    verified = null; pendingLogo = null; removeLogo = false;
+    if (logoObjUrl) { try { URL.revokeObjectURL(logoObjUrl); } catch (e) { /* ignore */ } logoObjUrl = ''; }
+    titleEl.textContent = edit ? 'EDIT LANDING PAGE' : 'BUY NOW: CREATE YOUR PAGE';
 
     var tplHtml = TEMPLATES.map(function (t) {
       return '<button type="button" class="gp-tpl' + (t.key === tpl ? ' on' : '') + '" data-tpl="' + esc(t.key) + '"><b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span></button>';
     }).join('');
-    var swHtml = '<button type="button" class="gp-sw gp-auto' + (accent ? '' : ' on') + '" data-sw="">AUTO</button>' + SWATCHES.map(function (s) {
-      return '<button type="button" class="gp-sw' + (accent === s ? ' on' : '') + '" data-sw="' + s + '" style="background:' + s + '" aria-label="' + s + '"></button>';
-    }).join('');
-    var bgHtml = BGS.map(function (b) { return '<button type="button" class="gp-chip' + (bgStyle === b[0] ? ' on' : '') + '" data-bg="' + b[0] + '">' + esc(b[1]) + '</button>'; }).join('');
 
     var h = '';
     if (!edit) h += '<div class="gp-note">Fill this short form and we create your landing page and the Meta tracking. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted and are never shown again.</div>';
@@ -211,22 +234,27 @@
         '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div>' +
         '<label>Campaign tracking parameters</label><div class="gp-sub" style="margin:0 0 6px">Add this in your Meta ad &gt; Tracking &gt; URL parameters. Then every join is linked to its campaign, ad set and ad.</div><div class="gp-code" id="gp-params">' + esc(AD_PARAMS) + '</div><button type="button" class="gp-btn sm ghost" id="gp-copyparams" style="margin-top:8px">COPY PARAMETERS</button></div>';
 
-      h += '<div class="gp-card"><div class="gp-h">3. TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can be used in one project only. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
+      h += '<div class="gp-card"><div class="gp-h">3. TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can be used in one page only. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
         '<label for="gp-bot">Bot Token</label><input type="password" id="gp-bot" autocomplete="new-password" placeholder="123456789:ABC..."><div class="gp-err" data-err="botToken"></div>' +
         '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
         '<div class="gp-ok warn" style="margin-top:10px">Heads up: connecting replaces any webhook this bot already has.</div></div>';
     } else {
-      h += '<div class="gp-card"><div class="gp-h">CONNECTED ACCOUNTS</div><div class="gp-sub">Pixel <b>' + esc(p.pixelId) + '</b> &middot; Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b><br>Tokens are saved encrypted and are not shown again.</div>' +
-        '<label for="gp-test">Test Event Code <small>(optional, enables the test button)</small></label><input type="text" id="gp-test" autocomplete="off" value="' + esc(p.testEventCode) + '" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div></div>';
+      h += '<div class="gp-card"><div class="gp-h">META PIXEL &amp; CONNECTION</div><div class="gp-sub">Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b> (the bot and channel cannot be changed here). Saved tokens are encrypted and never shown.</div>' +
+        '<label for="gp-pixel">Pixel ID</label><input type="text" id="gp-pixel" inputmode="numeric" autocomplete="off" value="' + esc(p.pixelId) + '"><div class="gp-err" data-err="pixelId"></div>' +
+        '<label for="gp-capi">New CAPI Access Token <small>(leave empty to keep the saved one)</small></label><input type="password" id="gp-capi" autocomplete="new-password" placeholder="Only if you want to replace it"><div class="gp-err" data-err="capiToken"></div>' +
+        '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" value="' + esc(p.testEventCode) + '" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div></div>';
     }
 
-    h += '<div class="gp-card"><div class="gp-h">' + (edit ? 'PAGE CONTENT' : '4. PAGE CONTENT') + '</div>' +
-      '<label for="gp-name">Channel / community name</label><input type="text" id="gp-name" maxlength="60" autocomplete="off" value="' + esc(edit ? p.channelName : '') + '" placeholder="e.g. My Community"><div class="gp-err" data-err="channelName"></div>' +
+    h += '<div class="gp-card"><div class="gp-h">' + (edit ? 'PAGE DETAILS' : '4. PAGE DETAILS') + '</div>' +
+      '<label for="gp-pagename">Landing page name <small>(only you see it; optional)</small></label><input type="text" id="gp-pagename" maxlength="60" autocomplete="off" value="' + esc(edit ? p.pageName : '') + '" placeholder="e.g. Summer campaign"><div class="gp-err" data-err="pageName"></div>' +
+      '<label for="gp-name">Channel name <small>(shown on the page)</small></label><input type="text" id="gp-name" maxlength="60" autocomplete="off" value="' + esc(edit ? p.channelName : '') + '" placeholder="e.g. My Community"><div class="gp-err" data-err="channelName"></div>' +
       '<label for="gp-channelurl">Channel URL <small>(optional, e.g. https://t.me/yourchannel)</small></label><input type="url" id="gp-channelurl" maxlength="200" autocomplete="off" value="' + esc(edit ? (p.channelUrl || '') : '') + '" placeholder="https://t.me/yourchannel"><div class="gp-err" data-err="channelUrl"></div>' +
-      '<label for="gp-image">Channel image URL <small>(https, optional)</small></label><input type="url" id="gp-image" autocomplete="off" value="' + esc(edit ? p.imageUrl : '') + '" placeholder="https://..."><div class="gp-err" data-err="imageUrl"></div></div>';
-
-    h += '<div class="gp-card"><div class="gp-h">' + (edit ? 'THEME' : '5. THEME') + '</div><div class="gp-sub">Accent color</div><div class="gp-chips" id="gp-sws">' + swHtml + '</div>' +
-      '<div class="gp-sub" style="margin-top:14px">Background style</div><div class="gp-chips" id="gp-bgs">' + bgHtml + '</div><div class="gp-err" data-err="theme"></div></div>';
+      '<label>Channel logo <small>(PNG, JPG or WebP, max 1 MB)</small></label>' +
+      '<div class="gp-row" style="align-items:center"><div id="gp-logo-prev">' + avatar(edit ? p : null, 64) + '</div><div style="flex:1;display:flex;flex-direction:column;gap:8px">' +
+      '<button type="button" class="gp-btn sm ghost" id="gp-logo-btn">UPLOAD LOGO</button>' +
+      ((edit && p.imageUrl) ? '<button type="button" class="gp-btn sm ghost" id="gp-logo-rm">REMOVE LOGO</button>' : '') + '</div></div>' +
+      '<input type="file" id="gp-logo" accept="image/png,image/jpeg,image/webp" hidden><div class="gp-err" data-err="logo"></div>' +
+      '<div class="gp-sub" id="gp-logo-note" style="margin:6px 0 0">' + (edit && p.imageUrl && !p.hasUploadedLogo ? 'This page uses an image link from before. Uploading a logo replaces it.' : 'The logo appears in your selected design.') + '</div></div>';
 
     if (cfg && cfg.turnstileAvailable) h += '<div class="gp-card"><div class="gp-h">PROTECTION</div><label class="gp-check"><input type="checkbox" id="gp-ts"' + (edit && p.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label></div>';
 
@@ -240,20 +268,40 @@
         b.classList.add('on'); lastKey = b.getAttribute('data-tpl');
       });
     });
-    body.querySelectorAll('[data-sw]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        body.querySelectorAll('[data-sw]').forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on'); accent = b.getAttribute('data-sw');
-      });
-    });
-    body.querySelectorAll('[data-bg]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        body.querySelectorAll('[data-bg]').forEach(function (x) { x.classList.remove('on'); });
-        b.classList.add('on'); bgStyle = b.getAttribute('data-bg');
-      });
+    $('gp-logo-btn').addEventListener('click', function () { $('gp-logo').click(); });
+    $('gp-logo').addEventListener('change', function () { pickLogo(this, edit ? p : null); });
+    if ($('gp-logo-rm')) $('gp-logo-rm').addEventListener('click', function () {
+      pendingLogo = null; removeLogo = true; $('gp-logo').value = '';
+      $('gp-logo-prev').innerHTML = avatar({ channelName: val('gp-name') || p.channelName }, 64);
+      $('gp-logo-note').textContent = 'The logo will be removed when you save.'; setErr('logo', '');
     });
     if (!edit) { $('gp-verify').addEventListener('click', doVerify); $('gp-copyparams').addEventListener('click', function () { copy(AD_PARAMS); }); }
     $('gp-submit').addEventListener('click', function () { submitForm(edit, p); });
+  }
+
+  // Checks the chosen file (type + size) and shows it before anything is saved.
+  function pickLogo(input, p) {
+    setErr('logo', '');
+    var f = input.files && input.files[0];
+    if (!f) return;
+    if (LOGO_TYPES.indexOf(f.type) < 0) { input.value = ''; pendingLogo = null; setErr('logo', 'Only PNG, JPG or WebP images are allowed.'); return; }
+    if (f.size > LOGO_MAX) { input.value = ''; pendingLogo = null; setErr('logo', 'This image is ' + (f.size / 1048576).toFixed(1) + ' MB. The maximum is 1 MB.'); return; }
+    if (f.size < 100) { input.value = ''; pendingLogo = null; setErr('logo', 'This file looks empty.'); return; }
+    pendingLogo = f; removeLogo = false;
+    if (logoObjUrl) { try { URL.revokeObjectURL(logoObjUrl); } catch (e) { /* ignore */ } }
+    logoObjUrl = URL.createObjectURL(f);
+    $('gp-logo-prev').innerHTML = '<img src="' + logoObjUrl + '" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover">';
+    $('gp-logo-note').textContent = 'Preview only: ' + f.name.slice(0, 40) + ' (' + Math.max(1, Math.round(f.size / 1024)) + ' KB). It is saved when you press the button below.';
+  }
+
+  function uploadLogo(id, file) {
+    return fetch('/api/projects/' + id + '/logo', { method: 'POST', headers: { 'X-Telegram-Init-Data': tg ? tg.initData : '', 'Content-Type': file.type }, body: file })
+      .then(function (res) {
+        return res.json().then(function (d) {
+          if (!res.ok || d.ok === false) { var e = new Error(d.error || 'Logo upload failed'); e.field = 'logo'; throw e; }
+          return d;
+        }, function () { throw new Error('Logo upload failed'); });
+      });
   }
 
   function val(id) { var n = $(id); return n ? n.value.trim() : ''; }
@@ -262,7 +310,7 @@
     var input = $(FIELD_IDS[field] || '');
     if (n) n.textContent = msg || '';
     if (input && input.classList) input.classList.toggle('bad', !!msg);
-    if (!n) $('gp-top-err').textContent = msg || '';
+    if (!n && $('gp-top-err')) $('gp-top-err').textContent = msg || '';
   }
   function clearErrors() {
     body.querySelectorAll('[data-err]').forEach(function (n) { n.textContent = ''; });
@@ -289,30 +337,36 @@
   }
 
   function collect(edit) {
-    var theme = { bg: bgStyle }; if (accent) theme.accent = accent;
     var tplOn = body.querySelector('.gp-tpl.on');
     var o = {
       templateKey: tplOn ? tplOn.getAttribute('data-tpl') : lastKey,
-      channelName: val('gp-name'), channelUrl: val('gp-channelurl'), imageUrl: val('gp-image'),
-      testEventCode: val('gp-test'), theme: theme, turnstileEnabled: !!($('gp-ts') && $('gp-ts').checked)
+      pageName: val('gp-pagename'), channelName: val('gp-name'), channelUrl: val('gp-channelurl'),
+      testEventCode: val('gp-test'), turnstileEnabled: !!($('gp-ts') && $('gp-ts').checked), pixelId: val('gp-pixel')
     };
-    if (!edit) { o.pixelId = val('gp-pixel'); o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); }
+    if (edit) { var tk = val('gp-capi'); if (tk) o.capiToken = tk; }
+    else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); }
     return o;
   }
 
   function clientValidate(o, edit) {
     var errs = [];
+    if (!/^\d{8,20}$/.test(o.pixelId)) errs.push(['pixelId', 'Pixel ID must be 8 to 20 digits.']);
     if (!edit) {
-      if (!/^\d{8,20}$/.test(o.pixelId)) errs.push(['pixelId', 'Pixel ID must be 8 to 20 digits.']);
       if (!/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'Paste the full CAPI access token.']);
       if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(o.botToken)) errs.push(['botToken', 'The bot token looks wrong (123456789:ABC...).']);
       if (!/^-100\d{6,14}$/.test(o.channelId)) errs.push(['channelId', 'Channel ID must start with -100 followed by digits.']);
-    }
+    } else if (o.capiToken && !/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'The new token looks incomplete.']);
     if (o.testEventCode && !/^[A-Za-z0-9_-]{3,40}$/.test(o.testEventCode)) errs.push(['testEventCode', 'Test Event Code looks wrong (example: TEST12345).']);
+    if (o.pageName.length > 60) errs.push(['pageName', 'Landing page name can be up to 60 characters.']);
     if (o.channelName.length < 2 || o.channelName.length > 60) errs.push(['channelName', 'Name must be 2 to 60 characters.']);
     if (o.channelUrl && !/^(https?:\/\/)?(t|telegram)\.me\/[A-Za-z0-9_+\/-]{3,100}$/i.test(o.channelUrl) && !/^@[A-Za-z0-9_]{4,32}$/.test(o.channelUrl)) errs.push(['channelUrl', 'Channel URL must look like https://t.me/yourchannel']);
-    if (o.imageUrl && !/^https:\/\/\S+$/i.test(o.imageUrl)) errs.push(['imageUrl', 'Image URL must start with https://']);
     return errs;
+  }
+
+  function goDetail(id, create) {
+    if (create) stack = [{ screen: 'list', args: {} }, { screen: 'pages', args: {} }, { screen: 'detail', args: { id: id } }];
+    else { stack.pop(); stack.push({ screen: 'detail', args: { id: id } }); }
+    render();
   }
 
   function submitForm(edit, p) {
@@ -327,12 +381,19 @@
     var btn = $('gp-submit'), label = btn.textContent;
     btn.disabled = true;
     btn.innerHTML = '<span class="gp-spin"></span> ' + (edit ? 'SAVING...' : 'CHECKING BOT, CHANNEL &amp; PIXEL...');
+    var logoFile = pendingLogo, dropLogo = removeLogo, warn = '';
     var req = edit ? api('/api/projects/' + p.id, { method: 'PATCH', body: o }) : api('/api/projects', { method: 'POST', body: o });
     req.then(function (d) {
-      toast(edit ? 'Changes saved' : 'Your landing page is ready!', 'ok');
-      if (!edit && d.warning) setTimeout(function () { toast(d.warning, 'err'); }, 900);
-      push('detail', { id: d.project.id }, true);
-      if (!edit) stack = [{ screen: 'detail', args: { id: d.project.id } }];
+      warn = d.warning || '';
+      var id = d.project.id;
+      var step = Promise.resolve();
+      if (logoFile) step = uploadLogo(id, logoFile).catch(function (e) { warn = 'Saved, but the logo was not uploaded: ' + errText(e) + ' Open EDIT to try again.'; });
+      else if (edit && dropLogo) step = api('/api/projects/' + id + '/logo', { method: 'DELETE' }).catch(function () { warn = 'Saved, but the logo could not be removed.'; });
+      return step.then(function () { return id; });
+    }).then(function (id) {
+      toast(edit ? 'Changes saved. The public page is updated.' : 'Your landing page is ready!', 'ok');
+      if (warn) setTimeout(function () { toast(warn, 'err'); }, 1200);
+      goDetail(id, !edit);
     }).catch(function (e) {
       btn.disabled = false; btn.textContent = label;
       if (e.field && body.querySelector('[data-err="' + e.field + '"]')) {
@@ -341,7 +402,6 @@
       } else { $('gp-top-err').textContent = errText(e); }
     });
   }
-
 
   // ---------- tracking helpers ----------
   function shareLink(url, text) {
@@ -368,74 +428,154 @@
   }
 
   function analyticsHtml(a) {
-    var t = a.totals, d = a.today;
-    function st(label, v) { return '<div class="gp-stat"><small>' + label + '</small><b>' + v + '</b></div>'; }
-    var h = '<div class="gp-card"><div class="gp-h">LANDING PAGE ANALYTICS</div><div class="gp-sub">Real events from your own database (independent of Meta). Join Requests are counted only when Telegram confirms an actual request.</div><div class="gp-grid">' +
-      st('PAGE VIEWS', num(t.pageViews)) + st('UNIQUE VISITORS', num(t.uniqueVisitors)) +
-      st('TODAY VIEWS', num(d.pageViews)) + st('TODAY VISITORS', num(d.uniqueVisitors)) +
-      st('JOIN NOW CLICKS', num(t.joinClicks)) + st('TODAY CLICKS', num(d.joinClicks)) +
-      st('JOIN REQUESTS', num(t.joinRequests)) + st('TODAY JOIN REQ.', num(d.joinRequests)) +
-      st('CLICKS, NO JOIN REQ.', num(t.clicksWithoutJoinRequest)) + st('CONFIRMED MEMBERS', 'Unavailable') + '</div>' +
-      '<div class="gp-sub" style="margin:10px 0 0">Day boundary: ' + esc(a.timezone) + '. &quot;Clicks, no join req.&quot; = people who pressed JOIN NOW and never sent a Join Request (repeat clicks count once).</div></div>';
+    var t = a.totals, d = a.today, r = a.rates;
+    function tile(label, v, sub) { return '<div class="gp-tile"><small>' + label + '</small><b>' + v + '</b>' + (sub ? '<div class="gp-tsub">' + sub + '</div>' : '') + '</div>'; }
+    function rateRow(label, v, hint) {
+      return '<div class="gp-rate"><div style="display:flex;justify-content:space-between"><span>' + label + '</span><b>' + rate(v) + '</b></div><div class="gp-prog"><i style="width:' + (v === null || v === undefined ? 0 : Math.min(100, v)) + '%"></i></div><div class="gp-tsub">' + hint + '</div></div>';
+    }
+    var h = '<div class="gp-hero"><small>JOIN REQUESTS &middot; ALL TIME</small><div class="gp-big">' + num(t.joinRequests) + '</div>' +
+      '<div class="gp-sub" style="margin:2px 0 0">' + num(d.joinRequests) + ' today &middot; only actual Telegram Join Requests are counted (a click or a Telegram redirect is not a Join Request)</div></div>';
 
-    h += '<div class="gp-card"><div class="gp-h">RATES</div><div class="gp-grid">' +
-      st('CONVERSION RATE', rate(a.rates.conversionRate)) + st('CTR', rate(a.rates.ctr)) + st('JOIN REQUEST RATE', rate(a.rates.joinRequestRate)) + '</div>' +
-      '<div class="gp-sub" style="margin:10px 0 0">Conversion = Join Requests &divide; Unique Visitors<br>CTR = JOIN NOW clicks &divide; Page Views<br>Join Request Rate = Join Requests &divide; JOIN NOW clicks<br>&mdash; means no data yet (denominator is zero).</div></div>';
+    h += '<div class="gp-grid" style="margin-bottom:12px">' +
+      tile('TOTAL VISITORS', num(t.uniqueVisitors), num(t.pageViews) + ' page views') +
+      tile('TODAY&#39;S VISITORS', num(d.uniqueVisitors)) +
+      tile('TOTAL CLICKS', num(t.totalClicks), 'tracked JOIN NOW taps') +
+      tile('TODAY&#39;S CLICKS', num(d.totalClicks)) +
+      tile('JOIN NOW CLICKS', num(t.joinClicks), 'people who clicked') +
+      tile('JOIN REQUESTS', num(t.joinRequests), 'actual Telegram requests') + '</div>';
+    h += '<div class="gp-tile" style="margin-bottom:12px"><small>CLICKED BUT LEFT</small><b>' + num(t.clickedButLeft) + '</b><div class="gp-tsub">Pressed JOIN NOW, no Join Request within ' + esc(a.leftWindowMinutes) + ' minutes.' +
+      (t.clickedPending ? ' ' + num(t.clickedPending) + ' more still inside that window are not counted yet.' : '') + ' A request that arrives later is never counted as left.</div></div>';
+
+    h += '<div class="gp-card"><div class="gp-h">RATES</div>' +
+      rateRow('Conversion Rate', r.conversionRate, 'Join Requests &divide; Visitors &times; 100') +
+      rateRow('Join Request Rate', r.joinRequestRate, 'Join Requests &divide; JOIN NOW Clicks &times; 100') +
+      rateRow('Left Rate', r.leftRate, 'Clicked but Left &divide; Eligible JOIN NOW Clicks &times; 100 (eligible: ' + num(t.eligibleClicks) + ')') +
+      '<div class="gp-sub" style="margin:10px 0 0">&mdash; means no data yet (the divisor is zero). Day boundary: ' + esc(a.timezone) + '.</div></div>';
 
     h += '<div class="gp-card"><div class="gp-h">FUNNEL</div>' + a.funnel.map(function (f, i) {
       return '<div class="gp-code" style="margin-top:' + (i ? 6 : 0) + 'px"><b>' + esc(f.label) + ':</b> ' + (f.value === null ? 'Unavailable' : num(f.value)) + (f.note && f.value === null ? '<br><small style="color:#7f8cab">' + esc(f.note) + '</small>' : '') + '</div>';
     }).join('') + '<div class="gp-sub" style="margin:10px 0 0">Meta (CAPI) delivery of Join Requests: sent <b>' + a.capi.sent + '</b> &middot; will retry <b>' + (a.capi.pendingRetry + a.capi.pending) + '</b> &middot; failed <b>' + a.capi.failed + '</b> &middot; not from a Meta ad (not sent) <b>' + (a.capi.skipped || 0) + '</b>' +
       (a.otherJoinRequests ? '<br>Join requests not made through your page (never sent to Meta): <b>' + a.otherJoinRequests + '</b>' : '') + '</div></div>';
 
-    h += '<div class="gp-card"><div class="gp-h">CAMPAIGN BREAKDOWN</div><div class="gp-chips" id="d-dims" style="margin-bottom:10px">' + DIMS.map(function (x, i) {
+    h += '<div class="gp-card"><div class="gp-h">CAMPAIGN VISITORS</div><div class="gp-chips" id="d-dims" style="margin-bottom:10px">' + DIMS.map(function (x, i) {
       return '<button type="button" class="gp-chip' + (i === 0 ? ' on' : '') + '" data-dim="' + x[0] + '">' + x[1] + '</button>';
     }).join('') + '</div><div id="d-bd">' + breakdownTable(a, 'campaign') + '</div></div>';
-
-    h += '<div class="gp-card"><div class="gp-h">RECENT ACTIVITY</div>';
-    if (!a.recent.length) h += '<div class="gp-sub" style="margin:0">No activity yet.</div>';
-    else h += a.recent.map(function (r) {
-      return '<div class="gp-code">' + esc(ACT[r.type] || r.type) + ' &middot; ' + esc(fmtDate(r.at)) + (r.type === 'page_view' || r.type === 'join_click' || r.type === 'join_request' ? (r.campaignName || r.campaignId ? '<br>' + esc(r.campaignName || r.campaignId) : '<br>' + esc(SRC[r.sourceType] || 'Unattributed')) : '') + (r.capiStatus ? '<br>' + esc(CAPI_TXT[r.capiStatus] || r.capiStatus) : '') + '</div>';
-    }).join('');
-    return h + '</div>';
+    return h;
   }
 
-  // ---------- LIST ----------
-  // ---------- YOUR SERVICES / ORDERS (always loaded from the database) ----------
+  // ---------- YOUR SERVICES / YOUR LANDING PAGES / DESIGNS (always loaded from the database) ----------
   function tabs(active) {
     return '<div class="gp-row" style="margin:0 0 14px"><button type="button" class="gp-btn sm ' + (active === 'services' ? 'gold' : 'ghost') + '" data-tab="list" style="flex:1">YOUR SERVICES</button>' +
       '<button type="button" class="gp-btn sm ' + (active === 'orders' ? 'gold' : 'ghost') + '" data-tab="orders" style="flex:1">ORDERS</button></div>';
   }
   function bindTabs() {
-    body.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { push(b.getAttribute('data-tab'), {}, true); }); });
+    body.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { stack = [{ screen: b.getAttribute('data-tab'), args: {} }]; render(); }); });
   }
   function dateOnly(v) { try { return new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
+  function retryBox(fn, e) {
+    body.innerHTML = '<div class="gp-empty">' + esc(errText(e)) + '<br><br><button type="button" class="gp-btn sm ghost" id="gp-retry">TRY AGAIN</button></div>';
+    var r = $('gp-retry'); if (r) r.addEventListener('click', fn);
+  }
 
+  // Your Services: a short menu. The landing pages themselves live one level deeper.
   function renderList() {
     titleEl.textContent = 'YOUR SERVICES';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/services').then(function (d) {
-      var h = tabs('services') + '<button type="button" class="gp-btn gold wide" id="gp-new" style="margin:0 0 14px">+ NEW LANDING PAGE</button>';
-      if (!d.landingPages.length && !d.otherServices.length) h += '<div class="gp-empty">You have no services yet.<br>Select a design in Landing Pages and tap BUY NOW.</div>';
-      h += d.landingPages.map(function (p) {
-        return '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="min-width:0"><b style="font-size:15px">' + esc(p.channelName) + '</b>' +
-          '<div class="gp-sub" style="margin:2px 0 0">Landing page &middot; ID ' + esc(p.landingPageId) + '<br>Created ' + esc(dateOnly(p.createdAt)) + '</div></div><span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div>' +
-          '<div class="gp-url" style="margin-top:10px"><span style="flex:1">' + esc(p.pageUrl) + '</span></div><div class="gp-sub" style="margin:4px 0 0">COPY LINK copies the ad-ready link with tracking.</div>' +
-          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" data-lcopy="' + esc(p.id) + '" style="flex:1">COPY LINK</button>' +
-          '<button type="button" class="gp-btn sm green" data-lprev="' + esc(p.id) + '" style="flex:1">PREVIEW</button>' +
-          '<button type="button" class="gp-btn sm ghost" data-open="' + esc(p.id) + '" style="flex:1">ANALYTICS</button></div></div>';
-      }).join('');
+      var n = d.landingPages.length;
+      var h = tabs('services') +
+        '<button type="button" class="gp-item" id="gp-lp-tile"><span class="gp-ico">&#9636;</span><span style="flex:1"><b>Your Landing Pages</b><span>' + n + ' page' + (n === 1 ? '' : 's') + ' &middot; create, edit and track</span></span><i style="font-style:normal;font-size:22px;color:#7f8cab">&#8250;</i></button>';
       if (d.otherServices.length) {
-        h += '<div class="gp-h" style="margin:14px 0 8px">OTHER SERVICES</div>' + d.otherServices.map(function (o) {
+        h += '<div class="gp-h" style="margin:18px 0 8px">OTHER SERVICES</div>' + d.otherServices.map(function (o) {
           return '<div class="gp-card"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>' + esc(o.name) + '</b><div class="gp-sub" style="margin:2px 0 0">Order ' + esc(o.orderCode) + ' &middot; ' + esc(dateOnly(o.createdAt)) + '</div></div><span class="gp-chip2">' + esc(String(o.status).toUpperCase()) + '</span></div></div>';
         }).join('');
       }
       body.innerHTML = h; bindTabs();
-      $('gp-new').addEventListener('click', function () { push('form', { templateKey: lastKey }); });
-      function byId(id) { for (var i = 0; i < d.landingPages.length; i++) if (d.landingPages[i].id === id) return d.landingPages[i]; return null; }
-      body.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { push('detail', { id: b.getAttribute('data-open') }); }); });
-      body.querySelectorAll('[data-lcopy]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-lcopy')); if (p) copy(p.link); }); });
-      body.querySelectorAll('[data-lprev]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-lprev')); if (p) openLink(p.previewUrl); }); });
-    }).catch(function (e) { body.innerHTML = '<div class="gp-empty">' + esc(errText(e)) + '<br><br><button type="button" class="gp-btn sm ghost" id="gp-retry">TRY AGAIN</button></div>'; var r = $('gp-retry'); if (r) r.addEventListener('click', renderList); });
+      $('gp-lp-tile').addEventListener('click', function () { push('pages', {}); });
+    }).catch(function (e) { retryBox(renderList, e); });
+  }
+
+  function bars(series) {
+    var max = 1; series.forEach(function (x) { if (x.joins > max) max = x.joins; });
+    return '<div class="gp-bars">' + series.map(function (x, i) {
+      var hgt = x.joins > 0 ? Math.max(8, Math.round(x.joins / max * 100)) : 4;
+      return '<div class="gp-bar" title="' + esc(x.day) + ': ' + x.joins + '"><i style="height:' + hgt + '%' + (i === series.length - 1 ? ';opacity:1' : '') + '"></i><small>' + esc(x.day.slice(8)) + '</small></div>';
+    }).join('') + '</div>';
+  }
+
+  // Your Landing Pages: totals + searchable list. Each entry: name, channel, design, status, Edit, Analytics.
+  function renderPages() {
+    titleEl.textContent = 'YOUR LANDING PAGES';
+    body.innerHTML = '<div class="gp-empty">Loading...</div>';
+    api('/api/landing-pages').then(function (d) {
+      var ov = d.overview, pages = d.pages, h = '';
+      h += '<button type="button" class="gp-btn gold wide" id="gp-new" style="margin:0 0 14px">+ NEW LANDING PAGE</button>';
+      if (!pages.length) {
+        h += '<div class="gp-empty">You have no landing pages yet.<br>Tap NEW LANDING PAGE, choose a design and press BUY NOW.</div>';
+        body.innerHTML = h; $('gp-new').addEventListener('click', function () { push('designs', {}); }); return;
+      }
+      h += '<div class="gp-hero"><small>JOIN REQUESTS &middot; ALL TIME</small><div class="gp-big">' + num(ov.totalJoins) + '</div>' +
+        '<div class="gp-sub" style="margin:2px 0 8px">' + num(ov.todayJoins) + ' today &middot; counted from real Telegram Join Requests</div>' + bars(ov.series) + '</div>';
+      h += '<div class="gp-grid" style="margin-bottom:12px">' +
+        '<div class="gp-tile"><small>ACTIVE PAGES</small><b>' + ov.activePages + '<em> / ' + ov.totalPages + '</em></b></div>' +
+        '<div class="gp-tile"><small>VISITORS</small><b>' + num(ov.visitors) + '</b></div>' +
+        '<div class="gp-tile"><small>CLICKS &middot; ALL TIME</small><b>' + num(ov.totalClicks) + '</b></div>' +
+        '<div class="gp-tile"><small>CONVERSION</small><b>' + rate(ov.conversionRate) + '</b></div></div>';
+      if (ov.best) h += '<div class="gp-tile" style="margin-bottom:12px;display:flex;align-items:center;gap:12px"><span style="font-size:24px">&#127942;</span><div style="min-width:0"><small>BEST PERFORMER</small><b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ov.best.name) + ' &middot; ' + num(ov.best.joins) + '</b></div></div>';
+      h += '<div class="gp-h" style="margin:14px 0 8px">ALL PAGES</div><input type="text" id="gp-search" placeholder="Search pages..." autocomplete="off" style="margin-bottom:10px"><div id="gp-plist"></div>';
+      body.innerHTML = h;
+      $('gp-new').addEventListener('click', function () { push('designs', {}); });
+      var max = 1; pages.forEach(function (p) { if (p.stats.joins > max) max = p.stats.joins; });
+      function byId(id) { for (var i = 0; i < pages.length; i++) if (pages[i].id === id) return pages[i]; return null; }
+      function draw(filter) {
+        var f = (filter || '').toLowerCase();
+        var rows = pages.filter(function (p) { return !f || (p.displayName + ' ' + p.channelName).toLowerCase().indexOf(f) >= 0; });
+        $('gp-plist').innerHTML = rows.length ? rows.map(function (p) {
+          return '<div class="gp-card"><div style="display:flex;gap:12px;align-items:center">' + avatar(p, 46) +
+            '<div style="min-width:0;flex:1"><b style="display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.displayName) + '</b>' +
+            '<div class="gp-sub" style="margin:2px 0 0">Channel: ' + esc(p.channelName) + '<br>Design: ' + esc(tplName(p.templateKey)) + '</div></div>' +
+            '<span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div>' +
+            '<div class="gp-prog"><i style="width:' + Math.round(p.stats.joins / max * 100) + '%"></i></div>' +
+            '<div class="gp-sub" style="margin:4px 0 0">' + num(p.stats.joins) + ' join requests &middot; ' + num(p.stats.clicks) + ' clicks &middot; ' + num(p.stats.visitors) + ' visitors</div>' +
+            '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" data-edit="' + esc(p.id) + '" style="flex:1">EDIT</button>' +
+            '<button type="button" class="gp-btn sm green" data-open="' + esc(p.id) + '" style="flex:1">ANALYTICS</button></div>' +
+            '<div class="gp-row" style="margin-top:8px"><button type="button" class="gp-btn sm ghost" data-lcopy="' + esc(p.id) + '" style="flex:1">COPY LINK</button>' +
+            '<button type="button" class="gp-btn sm ghost" data-lprev="' + esc(p.id) + '" style="flex:1">PREVIEW</button></div></div>';
+        }).join('') : '<div class="gp-empty">No page matches your search.</div>';
+        body.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { push('detail', { id: b.getAttribute('data-open') }); }); });
+        body.querySelectorAll('[data-edit]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-edit')); if (p) push('form', { project: p }); }); });
+        body.querySelectorAll('[data-lcopy]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-lcopy')); if (p) copy(p.link); }); });
+        body.querySelectorAll('[data-lprev]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-lprev')); if (p) openLink(p.previewUrl); }); });
+      }
+      draw('');
+      $('gp-search').addEventListener('input', function () { draw(this.value); });
+    }).catch(function (e) { retryBox(renderPages, e); });
+  }
+
+  // Four design cards. PREVIEW never creates or buys anything; BUY NOW continues into the normal create flow with that design.
+  function buyDesign(key) {
+    lastKey = key;
+    api('/api/landing/select', { method: 'POST', body: { template: key } }).catch(function () { /* the selection is also sent with the form */ });
+    push('form', { templateKey: key });
+  }
+  function renderDesigns() {
+    titleEl.textContent = 'CHOOSE A DESIGN';
+    var h = '<div class="gp-note">Pick one of the four designs. PREVIEW shows the full page. BUY NOW continues with that design. The page you publish looks exactly like its preview.</div><div class="gp-tcards">' +
+      TEMPLATES.slice(0, 4).map(function (t) {
+        return '<div class="gp-tcard"><div class="gp-thumb"><iframe src="/preview/landing/' + esc(t.key) + '" sandbox="" loading="lazy" tabindex="-1" title="' + esc(t.name) + '"></iframe></div>' +
+          '<b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span>' +
+          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm ghost" data-prev="' + esc(t.key) + '" style="flex:1">PREVIEW</button><button type="button" class="gp-btn sm gold" data-buy="' + esc(t.key) + '" style="flex:1">BUY NOW</button></div></div>';
+      }).join('') + '</div>';
+    body.innerHTML = h;
+    body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { push('preview', { key: b.getAttribute('data-prev') }); }); });
+    body.querySelectorAll('[data-buy]').forEach(function (b) { b.addEventListener('click', function () { buyDesign(b.getAttribute('data-buy')); }); });
+  }
+  function renderPreview(key) {
+    titleEl.textContent = tplName(key).toUpperCase() + ' PREVIEW';
+    body.innerHTML = '<div class="gp-pv"><iframe src="/preview/landing/' + esc(key) + '" sandbox="" title="' + esc(tplName(key)) + '"></iframe></div>' +
+      '<div class="gp-row" style="margin-top:12px"><button type="button" class="gp-btn ghost" id="pv-back" style="flex:1">&#8249; BACK</button><button type="button" class="gp-btn gold" id="pv-buy" style="flex:1">BUY NOW</button></div>';
+    $('pv-back').addEventListener('click', back);
+    $('pv-buy').addEventListener('click', function () { buyDesign(key); });
   }
 
   function renderOrders() {
@@ -492,18 +632,17 @@
     ['join_requests', 'Join requests'], ['capi_success', 'CAPI sent'], ['capi_failed', 'CAPI failed'], ['blocked', 'Blocked clicks']];
 
   function renderDetail(id) {
-    titleEl.textContent = 'PROJECT';
+    titleEl.textContent = 'ANALYTICS';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/projects/' + id).then(function (d) {
       var p = d.project, s = d.stats, t = s.totals;
-      titleEl.textContent = p.channelName.toUpperCase();
-      var h = '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-size:16px">' + esc(p.channelName) + '</b><div class="gp-sub" style="margin:2px 0 0">' + esc(tplName(p.templateKey)) + ' &middot; bot @' + esc(p.botUsername) + (p.channelUrl ? '<br>' + esc(p.channelUrl) : '') + '</div></div><span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div></div>';
+      titleEl.textContent = String(p.displayName).toUpperCase();
+      var h = '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">' + avatar(p, 48) + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.displayName) + '</b><div class="gp-sub" style="margin:2px 0 0">Channel: ' + esc(p.channelName) + '<br>' + esc(tplName(p.templateKey)) + ' &middot; bot @' + esc(p.botUsername) + (p.channelUrl ? '<br>' + esc(p.channelUrl) : '') + '</div></div><span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div></div>';
 
 
       h += '<div class="gp-card"><div class="gp-h">YOUR LINK</div><div class="gp-sub">ID: <b>' + esc(p.landingPageId) + '</b> &middot; Created ' + esc(fmtDate(p.createdAt)) + '<br>One link for everything: paste it in your Meta ad or share it anywhere. Campaign details are filled in by Meta and tracked automatically.</div><div class="gp-url" id="d-track"><span style="flex:1">' + esc(p.link) + '</span></div>' +
         '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" id="d-copy" style="flex:1">COPY LINK</button>' + (canShare() ? '<button type="button" class="gp-btn sm ghost" id="d-share" style="flex:1">SHARE</button>' : '') + '<button type="button" class="gp-btn sm green" id="d-open" style="flex:1">PREVIEW</button></div>' +
-        '<div class="gp-row" style="margin-top:8px"><button type="button" class="gp-btn sm ghost" id="d-dl" style="flex:1">DOWNLOAD HTML</button><button type="button" class="gp-btn sm ghost" id="d-test" style="flex:1">SEND TEST EVENT</button></div>' +
-        (p.testEventCode ? '' : '<div class="gp-ok warn">Test events need a Test Event Code (Edit project). This keeps test data out of your real conversions.</div>') + '<div id="d-msg"></div></div>';
+        '</div>';
 
 
       if (d.analytics) h += analyticsHtml(d.analytics);
@@ -532,14 +671,12 @@
         });
       });
       $('d-edit').addEventListener('click', function () { push('form', { project: p }); });
-      $('d-dl').addEventListener('click', function () { download(p); });
-      $('d-test').addEventListener('click', function () { testEvent(p); });
       $('d-pause').addEventListener('click', function () {
         api('/api/projects/' + p.id, { method: 'PATCH', body: { status: p.status === 'active' ? 'paused' : 'active' } }).then(function () { toast('Updated', 'ok'); renderDetail(p.id); }).catch(function (e) { toast(errText(e), 'err'); });
       });
       $('d-del').addEventListener('click', function () {
         confirmBox('Delete this project and its page? This cannot be undone.', function () {
-          api('/api/projects/' + p.id, { method: 'DELETE' }).then(function () { toast('Project deleted', 'ok'); stack = [{ screen: 'list', args: {} }]; render(); }).catch(function (e) { toast(errText(e), 'err'); });
+          api('/api/projects/' + p.id, { method: 'DELETE' }).then(function () { toast('Project deleted', 'ok'); stack = [{ screen: 'list', args: {} }, { screen: 'pages', args: {} }]; render(); }).catch(function (e) { toast(errText(e), 'err'); });
         });
       });
     }).catch(function (e) { body.innerHTML = '<div class="gp-empty">' + esc(errText(e)) + '</div>'; });
@@ -558,25 +695,6 @@
         (d.webhookError ? '<br>Telegram: ' + esc(d.webhookError) : '') + (d.error ? '<br>' + esc(d.error) : '') + '</div>';
     }).catch(function (e) { box.innerHTML = '<div class="gp-ok bad">' + esc(errText(e)) + '</div>'; })
       .then(function () { btn.disabled = false; });
-  }
-
-  function testEvent(p) {
-    var btn = $('d-test'), msg = $('d-msg');
-    btn.disabled = true;
-    api('/api/projects/' + p.id + '/test-event', { method: 'POST' }).then(function (d) {
-      msg.innerHTML = '<div class="gp-ok good">Test event accepted by Meta (received ' + esc(d.eventsReceived) + '). Check Events Manager &gt; Test Events.</div>';
-    }).catch(function (e) {
-      msg.innerHTML = '<div class="gp-ok bad">' + esc(errText(e)) + '</div>';
-    }).then(function () { btn.disabled = false; });
-  }
-
-  function download(p) {
-    fetch('/api/projects/' + p.id + '/html', { headers: { 'X-Telegram-Init-Data': tg ? tg.initData : '' } }).then(function (r) {
-      if (!r.ok) throw new Error('Download failed'); return r.blob();
-    }).then(function (b) {
-      var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'gdx-landing-' + p.id + '.html';
-      document.body.appendChild(a); a.click(); a.remove(); toast('Download started', 'ok');
-    }).catch(function () { toast('Download did not work here. Use the page link instead.', 'err'); });
   }
 
   // ---------- public API ----------
@@ -609,7 +727,7 @@
   // Entry points are re-created whenever the host page re-renders (a one-time injection used to vanish with it).
   function injectEntry() {
     var head = document.querySelector('#landing .lp-head');
-    if (!head || head.querySelector('.gp-hero-btn')) return;
+    if (!head || head.querySelector('.gp-hero-btn') || document.getElementById('openServices')) return;
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'gp-hero-btn'; b.textContent = 'YOUR SERVICES';
     b.addEventListener('click', openList);
@@ -641,7 +759,8 @@
     c.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openList(); }, true);
     item.parentNode.insertBefore(c, item.nextSibling);
   }
-  function injectAll() { try { injectEntry(); injectNav(); } catch (e) { /* never break the host page */ } }
+  // injectNav() (5th bottom tab) is intentionally NOT called: the host nav is a fixed 4-column grid and a 5th item would wrap and break it.
+  function injectAll() { try { injectEntry(); } catch (e) { /* never break the host page */ } }
   var injT = 0;
   function scheduleInject() { if (injT) return; injT = setTimeout(function () { injT = 0; injectAll(); }, 400); }
   function startInject() {
