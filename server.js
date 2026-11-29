@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 const { LANDING_TEMPLATES, findTemplate, renderLandingTemplate } = require('./landing-templates');
 const projectsModule = require('./projects');
+const startMessage = require('./start-message');
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -16,6 +17,8 @@ const CLIENTS_FILE = path.join(DATA_DIR, 'clients.json');
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const ADMIN_TELEGRAM_ID = String(process.env.ADMIN_TELEGRAM_ID || '').trim();
 const DATABASE_URL = process.env.DATABASE_URL;
+// Telegram sends this value back in X-Telegram-Bot-Api-Secret-Token on every webhook call (see setWebhook below)
+const WEBHOOK_SECRET = startMessage.webhookSecret(BOT_TOKEN, process.env.TELEGRAM_WEBHOOK_SECRET);
 
 if (!BOT_TOKEN) {
     console.error("ERROR: BOT_TOKEN environment variable is missing. Add it in Railway > Variables.");
@@ -127,6 +130,15 @@ async function initDatabase() {
                 telegram_id  BIGINT PRIMARY KEY REFERENCES users(telegram_id),
                 template_key TEXT NOT NULL,
                 updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        `);
+
+        // Small key/value store for admin-editable bot settings (e.g. the /start message). Additive: new table only.
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS bot_settings (
+                key        TEXT PRIMARY KEY,
+                value      JSONB NOT NULL,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
         `);
 
@@ -926,34 +938,27 @@ app.get('/api/clients', requireTelegramAuth, requireAdmin, (req, res) => {
     res.json(safeClients);
 });
 
-// Admin Bot Command & WebApp Handler (/start)
+// Admin Bot Command & WebApp Handler (/start, plus admin-only /set and /reset - see start-message.js)
+async function tgCall(method, payload) {
+    const r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+    });
+    return r.json().catch(() => ({ ok: false }));
+}
+const botSettings = {
+    async get(key) { if (!pool || !dbReady) return null; const r = await pool.query('SELECT value FROM bot_settings WHERE key = $1', [key]); return r.rows[0] ? r.rows[0].value : null; },
+    async set(key, value) { if (!pool || !dbReady) throw new Error('database not ready'); await pool.query('INSERT INTO bot_settings (key, value, updated_at) VALUES ($1, $2::jsonb, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()', [key, JSON.stringify(value)]); },
+    async del(key) { if (!pool || !dbReady) throw new Error('database not ready'); await pool.query('DELETE FROM bot_settings WHERE key = $1', [key]); }
+};
+const handleBotUpdate = startMessage.createHandler({
+    tg: tgCall, getSetting: botSettings.get, setSetting: botSettings.set, delSetting: botSettings.del,
+    adminId: ADMIN_TELEGRAM_ID, webAppUrl: `https://${RAILWAY_DOMAIN}`,
+    log: (evt, detail) => console.log(JSON.stringify({ evt, detail }))
+});
 app.post('/api/admin-bot-webhook', async (req, res) => {
     try {
-        const update = req.body;
-        if (update.message && update.message.text) {
-            const chatId = update.message.chat.id;
-            const text = update.message.text;
-
-            if (text.startsWith('/start')) {
-                const webAppUrl = `https://${RAILWAY_DOMAIN}`;
-                const payload = {
-                    chat_id: chatId,
-                    text: "⚡ *Welcome to GOKU AGENCY STORE* \n\nClick the button below to open your high-end dashboard:",
-                    parse_mode: "Markdown",
-                    reply_markup: {
-                        inline_keyboard: [
-                            [{ text: "🚀 Open Dashboard", web_app: { url: webAppUrl } }]
-                        ]
-                    }
-                };
-
-                await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
-                });
-            }
-        }
+        const secretOk = startMessage.secretMatches(req.get('X-Telegram-Bot-Api-Secret-Token'), WEBHOOK_SECRET);
+        await handleBotUpdate(req.body, { secretOk });
         res.json({ ok: true });
     } catch (err) {
         console.error("Admin bot error:", err);
@@ -1066,7 +1071,7 @@ app.listen(PORT, async () => {
     // Auto set webhook on startup
     try {
         const webhookUrl = `https://${RAILWAY_DOMAIN}/api/admin-bot-webhook`;
-        const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook?url=${encodeURIComponent(webhookUrl)}`);
+        const response = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setWebhook?url=${encodeURIComponent(webhookUrl)}&secret_token=${encodeURIComponent(WEBHOOK_SECRET)}`);
         const result = await response.json();
         console.log("Webhook URL we tried:", webhookUrl);
         console.log("Telegram says:", JSON.stringify(result));

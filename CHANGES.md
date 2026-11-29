@@ -39,3 +39,7 @@ projects-ui.js no longer adds a 5th nav tab; `scripts/staging-verify.js` + `npm 
 ---
 # Design & UX pass
 See DESIGN_CHANGES.md. Presentation only (index.html, projects-ui.js); no backend changes.
+
+---
+# Design v2 + admin-set /start message
+See DESIGN_CHANGES.md and BOT_START_MESSAGE.md.

@@ -62,108 +62,126 @@
 
   // ---------- styles ----------
   var CSS = '' +
-  '.gp{--g-bg:#0a0c10;--g-bg2:#0e1116;--g-s:#12151b;--g-s2:#171b22;--g-s3:#1e232c;--g-line:rgba(255,255,255,.07);--g-line2:rgba(255,255,255,.13);--g-text:#eceff4;--g-text2:#aab3c2;--g-muted:#7f8999;--g-acc:#3462e0;--g-acch:#2b55c8;--g-acct:#8fb0ff;--g-accs:rgba(52,98,224,.14);--g-accl:rgba(97,137,255,.4);--g-green:#3fcf8e;--g-red:#f26d6d;--g-amber:#f5b544;--g-w:640px;position:fixed;inset:0;z-index:92;display:flex;flex-direction:column;background:var(--g-bg);color:var(--g-text);font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top,0px)}' +
+  '.gp{position:fixed;inset:0;z-index:92;display:flex;flex-direction:column;background:#070913;color:#e8eefc;font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;padding-top:env(safe-area-inset-top,0px)}' +
   '.gp[hidden]{display:none}' +
   '.gp *{box-sizing:border-box}' +
-  '.gp-top{display:flex;align-items:center;gap:12px;height:56px;flex:0 0 56px;padding:0 max(16px,calc((100% - var(--g-w))/2 + 16px));border-bottom:1px solid var(--g-line);background:rgba(14,17,22,.96)}' +
-  '.gp-back{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 14px 0 8px;border-radius:999px;border:1px solid var(--g-line);background:var(--g-s);color:var(--g-text);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;transition:background .15s,transform .12s}' +
-  '.gp-back:active{transform:scale(.97)}' +
-  '.gp-back i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--g-s3);font-style:normal;font-size:16px;line-height:1}' +
-  '.gp-title{font-size:16px;font-weight:600;letter-spacing:-.005em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-  '.gp-body{flex:1;overflow-y:auto;padding:20px 16px 48px;max-width:var(--g-w);width:100%;margin:0 auto;-webkit-overflow-scrolling:touch;animation:gpin .22s cubic-bezier(.2,.7,.2,1)}' +
-  '@keyframes gpin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}' +
-  '.gp-card{margin-bottom:12px;padding:18px;border-radius:16px;background:var(--g-s);border:1px solid var(--g-line)}' +
-  '.gp-h{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:12px;font-weight:600;letter-spacing:.06em;color:var(--g-text2)}' +
-  '.gp-sub{margin:0 0 12px;font-size:13px;color:var(--g-muted);line-height:1.5}' +
-  '.gp label{display:block;margin:14px 0 6px;font-size:13px;font-weight:500;color:var(--g-text2)}' +
-  '.gp label small{font-weight:400;color:var(--g-muted)}' +
-  '.gp input[type=text],.gp input[type=password],.gp input[type=url],.gp textarea{width:100%;min-height:44px;padding:11px 14px;border-radius:12px;border:1px solid var(--g-line2);background:var(--g-bg2);color:var(--g-text);font-family:inherit;font-size:14px;outline:none;transition:border-color .15s,box-shadow .15s}' +
+  '.gp-top{display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid rgba(59,130,246,.22);background:rgba(11,17,32,.96)}' +
+  '.gp-back{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 6px;border-radius:999px;border:1px solid rgba(59,130,246,.3);background:rgba(11,17,32,.9);color:#fff;font:700 12px inherit;cursor:pointer}' +
+  '.gp-back i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#3b82f6,#8b5cf6);font-style:normal;font-size:15px}' +
+  '.gp-title{font-size:16px;font-weight:800;letter-spacing:.04em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+  '.gp-body{flex:1;overflow-y:auto;padding:16px 16px 40px;max-width:640px;width:100%;margin:0 auto;-webkit-overflow-scrolling:touch}' +
+  '.gp-card{margin-bottom:14px;padding:16px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 60%);border:1px solid rgba(59,130,246,.22)}' +
+  '.gp-h{display:flex;align-items:center;gap:8px;margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.18em;color:#7f8cab}' +
+  '.gp-sub{margin:0 0 12px;font-size:12.5px;color:#7f8cab;line-height:1.5}' +
+  '.gp label{display:block;margin:12px 0 6px;font-size:12.5px;font-weight:700;color:#cbd5f0}' +
+  '.gp label small{font-weight:500;color:#7f8cab}' +
+  '.gp input[type=text],.gp input[type=password],.gp input[type=url],.gp textarea{width:100%;padding:13px 14px;border-radius:13px;border:1px solid rgba(59,130,246,.25);background:rgba(7,9,19,.75);color:#fff;font:inherit;font-size:14px;outline:none}' +
   '.gp textarea{min-height:88px;resize:vertical}' +
-  '.gp input::placeholder,.gp textarea::placeholder{color:#727c8d}' +
-  '.gp input:focus,.gp textarea:focus{border-color:var(--g-acc);box-shadow:0 0 0 3px var(--g-accs)}' +
-  '.gp input.bad,.gp textarea.bad{border-color:var(--g-red)}' +
-  '.gp :focus-visible{outline:2px solid var(--g-acct);outline-offset:2px}' +
-  '.gp-err{margin-top:6px;font-size:13px;color:#f7a8a8;line-height:1.4}' +
+  '.gp input:focus,.gp textarea:focus{border-color:rgba(139,92,246,.75);box-shadow:0 0 0 3px rgba(139,92,246,.18)}' +
+  '.gp input.bad,.gp textarea.bad{border-color:#f87171}' +
+  '.gp-err{margin-top:6px;font-size:12.5px;color:#fca5a5;line-height:1.4}' +
   '.gp-err:empty{display:none}' +
   '.gp-row{display:flex;gap:10px;align-items:stretch}' +
-  '.gp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--g-line2);font-family:inherit;font-size:14px;font-weight:600;color:var(--g-text);cursor:pointer;background:var(--g-s3);transition:background .15s,border-color .15s,transform .12s,opacity .15s}' +
-  '.gp-btn:active{transform:scale(.98)}' +
-  '.gp-btn:disabled{opacity:.5;cursor:default}' +
-  '.gp-btn.wide{width:100%;margin-top:6px;min-height:48px;font-size:15px}' +
-  '.gp-btn.gold{color:#fff;background:var(--g-acc);border-color:transparent}' +
-  '.gp-btn.green{color:var(--g-acct);background:var(--g-accs);border-color:var(--g-accl)}' +
-  '.gp-btn.red{color:var(--g-red);background:rgba(242,109,109,.1);border-color:rgba(242,109,109,.35)}' +
-  '.gp-btn.ghost{background:transparent;border-color:var(--g-line2);color:var(--g-text2)}' +
-  '.gp-btn.sm{min-height:38px;padding:0 12px;font-size:13px}' +
-  '@media (hover:hover){.gp-btn:hover:not(:disabled){background:#262c37}.gp-btn.gold:hover:not(:disabled){background:var(--g-acch)}.gp-btn.green:hover:not(:disabled){background:rgba(52,98,224,.22)}.gp-btn.red:hover:not(:disabled){background:rgba(242,109,109,.16)}.gp-btn.ghost:hover:not(:disabled){background:var(--g-s2);color:var(--g-text)}.gp-back:hover{background:var(--g-s2)}}' +
+  '.gp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 18px;border-radius:14px;border:0;font:800 12.5px inherit;letter-spacing:.12em;color:#fff;cursor:pointer;background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 8px 22px rgba(99,102,241,.4);transition:transform .15s,opacity .2s}' +
+  '.gp-btn:active{transform:scale(.97)}.gp-btn:disabled{opacity:.55;cursor:default}' +
+  '.gp-btn.wide{width:100%;margin-top:6px;padding:16px;font-size:14px}' +
+  '.gp-btn.gold{color:#1a1400;background:linear-gradient(135deg,#fde047,#facc15 55%,#eab308);box-shadow:0 8px 24px rgba(250,204,21,.3)}' +
+  '.gp-btn.green{background:linear-gradient(135deg,#22c55e,#06b6d4);box-shadow:0 8px 22px rgba(34,197,94,.3)}' +
+  '.gp-btn.red{background:linear-gradient(135deg,#f87171,#ef4444);box-shadow:0 8px 22px rgba(239,68,68,.3)}' +
+  '.gp-btn.ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);box-shadow:none}' +
+  '.gp-btn.sm{padding:10px 14px;font-size:11px;letter-spacing:.1em}' +
   '.gp-spin{width:15px;height:15px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gprot .7s linear infinite}' +
   '@keyframes gprot{to{transform:rotate(360deg)}}' +
   '.gp-tpls{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
-  '.gp-tpl{position:relative;padding:12px;border-radius:12px;border:1px solid var(--g-line);background:var(--g-s2);cursor:pointer;text-align:left;color:var(--g-text);font:inherit;transition:border-color .15s,background .15s}' +
-  '.gp-tpl b{display:block;font-size:13px;font-weight:600}.gp-tpl span{display:block;margin-top:2px;font-size:12px;color:var(--g-muted);line-height:1.35}' +
-  '.gp-tpl.on{border-color:var(--g-acc);box-shadow:0 0 0 1px var(--g-acc);background:var(--g-accs)}' +
-  '.gp-tpl.on::after{content:"\\2713";position:absolute;top:8px;right:10px;color:var(--g-acct);font-weight:700}' +
+  '.gp-tpl{position:relative;padding:12px;border-radius:14px;border:1px solid rgba(59,130,246,.25);background:rgba(7,9,19,.6);cursor:pointer;text-align:left;color:#fff;font:inherit}' +
+  '.gp-tpl b{display:block;font-size:13px}.gp-tpl span{display:block;margin-top:2px;font-size:11px;color:#7f8cab;line-height:1.35}' +
+  '.gp-tpl.on{border-color:#facc15;box-shadow:0 0 18px rgba(250,204,21,.25);background:rgba(250,204,21,.06)}' +
+  '.gp-tpl.on::after{content:"\\2713";position:absolute;top:8px;right:10px;color:#facc15;font-weight:900}' +
   '.gp-chips{display:flex;flex-wrap:wrap;gap:8px}' +
-  '.gp-chip{min-height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--g-line);background:var(--g-s);color:var(--g-text2);font-family:inherit;font-size:13px;font-weight:500;cursor:pointer;transition:background .15s,color .15s,border-color .15s}' +
-  '.gp-chip.on{color:var(--g-text);background:var(--g-accs);border-color:var(--g-accl)}' +
+  '.gp-chip{padding:8px 13px;border-radius:999px;border:1px solid rgba(59,130,246,.28);background:rgba(11,17,32,.9);color:#9db0d6;font:700 12px inherit;cursor:pointer}' +
+  '.gp-chip.on{color:#fff;background:linear-gradient(135deg,#3b82f6,#8b5cf6);border-color:transparent}' +
   '.gp-sw{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}' +
-  '.gp-sw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.2)}' +
-  '.gp-auto{display:inline-grid;place-items:center;font:600 9px inherit;color:var(--g-text2);background:var(--g-s3)}' +
-  '.gp-ok{padding:10px 12px;margin-top:10px;border-radius:12px;font-size:13px;line-height:1.5;border:1px solid}' +
-  '.gp-ok.good{color:#86e3b8;background:rgba(63,207,142,.1);border-color:rgba(63,207,142,.3)}' +
-  '.gp-ok.warn{color:#f8cf86;background:rgba(245,181,68,.1);border-color:rgba(245,181,68,.3)}' +
-  '.gp-ok.bad{color:#f7a8a8;background:rgba(242,109,109,.08);border-color:rgba(242,109,109,.3)}' +
-  '.gp-check{display:flex;align-items:flex-start;gap:10px;margin-top:12px;font-size:13px;color:var(--g-text2);line-height:1.45}' +
-  '.gp-check input{margin-top:3px;width:18px;height:18px;accent-color:var(--g-acc);flex:0 0 auto}' +
-  '.gp-note{padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.55;color:var(--g-text2);background:var(--g-s2);border:1px solid var(--g-line);margin-bottom:12px}' +
-  '.gp-list{display:grid;grid-template-columns:1fr;gap:10px}' +
-  '.gp-item{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;border:1px solid var(--g-line);background:var(--g-s);cursor:pointer;text-align:left;color:var(--g-text);font:inherit;width:100%;transition:border-color .15s,background .15s,transform .12s}' +
-  '.gp-item:active{transform:scale(.99)}' +
-  '@media (hover:hover){.gp-item:hover{border-color:var(--g-line2);background:var(--g-s2)}}' +
-  '.gp-item b{display:block;font-size:14px;font-weight:600}.gp-item span{display:block;font-size:12px;color:var(--g-muted);margin-top:2px}' +
-  '.gp-chip2{padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600;letter-spacing:.05em}' +
-  '.gp-chip2.active{color:var(--g-green);background:rgba(63,207,142,.12)}.gp-chip2.paused{color:var(--g-amber);background:rgba(245,181,68,.12)}' +
-  '.gp-url{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--g-bg2);border:1px solid var(--g-line2);font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--g-acct);word-break:break-all}' +
+  '.gp-sw.on{border-color:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.25)}' +
+  '.gp-auto{display:inline-grid;place-items:center;font:800 9px inherit;color:#cbd5f0;background:#1f2937}' +
+  '.gp-ok{padding:10px 12px;margin-top:10px;border-radius:12px;font-size:12.5px;line-height:1.5;border:1px solid}' +
+  '.gp-ok.good{color:#86efac;background:rgba(34,197,94,.1);border-color:rgba(34,197,94,.3)}' +
+  '.gp-ok.warn{color:#fcd34d;background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3)}' +
+  '.gp-ok.bad{color:#fca5a5;background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.3)}' +
+  '.gp-check{display:flex;align-items:flex-start;gap:10px;margin-top:12px;font-size:13px;color:#cbd5f0;line-height:1.45}' +
+  '.gp-check input{margin-top:3px;width:18px;height:18px;accent-color:#8b5cf6;flex:0 0 auto}' +
+  '.gp-note{padding:12px 14px;border-radius:14px;font-size:12.5px;line-height:1.55;color:#b6c0dc;background:rgba(59,130,246,.07);border:1px solid rgba(59,130,246,.25);margin-bottom:14px}' +
+  '.gp-list{display:flex;flex-direction:column;gap:10px}' +
+  '.gp-item{display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;border:1px solid rgba(59,130,246,.22);background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 60%);cursor:pointer;text-align:left;color:#fff;font:inherit;width:100%}' +
+  '.gp-item b{display:block;font-size:14.5px}.gp-item span{display:block;font-size:11.5px;color:#7f8cab;margin-top:2px}' +
+  '.gp-chip2{padding:3px 9px;border-radius:6px;font-size:9px;font-weight:800;letter-spacing:.1em}' +
+  '.gp-chip2.active{color:#4ade80;background:rgba(34,197,94,.14)}.gp-chip2.paused{color:#fbbf24;background:rgba(245,158,11,.14)}' +
+  '.gp-url{display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(7,9,19,.75);border:1px solid rgba(59,130,246,.25);font:12.5px ui-monospace,Menlo,Consolas,monospace;color:#93c5fd;word-break:break-all}' +
   '.gp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}' +
-  '.gp-stat{padding:12px;border-radius:12px;border:1px solid var(--g-line);background:var(--g-s2)}' +
-  '.gp-stat small{display:block;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--g-muted)}' +
-  '.gp-stat b{display:block;margin-top:4px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}' +
-  '.gp-tbl{width:100%;border-collapse:collapse;font-size:12.5px}' +
-  '.gp-tbl th{padding:6px 4px;text-align:left;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--g-muted)}' +
-  '.gp-tbl td{padding:8px 4px;border-top:1px solid var(--g-line);word-break:break-all}' +
-  '.gp-code{margin-top:8px;padding:10px 12px;border-radius:12px;background:var(--g-bg2);border:1px solid var(--g-line2);font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--g-text2);word-break:break-all}' +
-  '.gp-empty{padding:34px 16px;text-align:center;color:var(--g-muted);font-size:14px}' +
-  '.gp-ico{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:18px;background:var(--g-s3);flex:0 0 42px}' +
-  '.gp-hero{margin-bottom:12px;padding:18px;border-radius:16px;background:var(--g-s);border:1px solid var(--g-line)}' +
-  '.gp-hero small,.gp-tile small{display:block;font-size:11px;font-weight:500;letter-spacing:.04em;color:var(--g-muted)}' +
-  '.gp-big{margin:6px 0 2px;font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}' +
-  '.gp-tile{padding:14px;border-radius:14px;background:var(--g-s);border:1px solid var(--g-line)}' +
-  '.gp-tile b{display:block;margin-top:5px;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}.gp-tile b em{font-style:normal;font-size:13px;font-weight:500;color:var(--g-muted)}' +
-  '.gp-tsub{margin-top:4px;font-size:12px;line-height:1.45;color:var(--g-muted);font-weight:400}' +
-  '.gp-bars{display:flex;align-items:flex-end;gap:5px;height:84px;margin-top:10px}' +
+  '.gp-stat{padding:12px;border-radius:14px;border:1px solid rgba(59,130,246,.2);background:rgba(7,9,19,.55)}' +
+  '.gp-stat small{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;color:#7f8cab}' +
+  '.gp-stat b{display:block;margin-top:4px;font-size:20px}' +
+  '.gp-tbl{width:100%;border-collapse:collapse;font-size:12px}' +
+  '.gp-tbl th{padding:6px 4px;text-align:left;font-size:10px;letter-spacing:.1em;color:#7f8cab}' +
+  '.gp-tbl td{padding:8px 4px;border-top:1px solid rgba(255,255,255,.06);word-break:break-all}' +
+  '.gp-code{margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(7,9,19,.75);border:1px solid rgba(59,130,246,.25);font:11.5px ui-monospace,Menlo,Consolas,monospace;color:#cbd5f0;word-break:break-all}' +
+  '.gp-empty{padding:34px 16px;text-align:center;color:#7f8cab;font-size:13.5px}' +
+  '.gp-ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:20px;background:linear-gradient(135deg,#6366f1,#ec4899);flex:0 0 42px}' +
+  '.gp-hero{margin-bottom:12px;padding:18px;border-radius:22px;background:linear-gradient(150deg,rgba(236,72,153,.18),rgba(99,102,241,.1) 55%,rgba(11,17,32,.97));border:1px solid rgba(236,72,153,.28)}' +
+  '.gp-hero small,.gp-tile small{display:block;font-size:10px;font-weight:800;letter-spacing:.14em;color:#8b95b3}' +
+  '.gp-big{margin:6px 0 2px;font-size:40px;font-weight:900;line-height:1.05}' +
+  '.gp-tile{padding:14px;border-radius:18px;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 65%);border:1px solid rgba(139,92,246,.22)}' +
+  '.gp-tile b{display:block;margin-top:5px;font-size:24px;font-weight:900}.gp-tile b em{font-style:normal;font-size:13px;font-weight:600;color:#7f8cab}' +
+  '.gp-tsub{margin-top:4px;font-size:11px;line-height:1.45;color:#7f8cab;font-weight:400}' +
+  '.gp-bars{display:flex;align-items:flex-end;gap:5px;height:84px;margin-top:6px}' +
   '.gp-bar{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}' +
-  '.gp-bar i{display:block;width:100%;border-radius:4px 4px 2px 2px;background:var(--g-acc);opacity:.9;min-height:2px}' +
-  '.gp-bar small{font-size:10px;color:var(--g-muted)}' +
-  '.gp-prog{height:6px;margin-top:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.gp-prog i{display:block;height:100%;border-radius:99px;background:var(--g-acc)}' +
-  '.gp-rate{margin-top:12px;font-size:13px;color:var(--g-text2)}.gp-rate b{font-size:15px;color:var(--g-text);font-weight:600}' +
+  '.gp-bar i{display:block;width:100%;border-radius:6px 6px 3px 3px;background:linear-gradient(180deg,#ec4899,#8b5cf6);opacity:.8}' +
+  '.gp-bar small{font-size:8.5px;color:#7f8cab}' +
+  '.gp-prog{height:6px;margin-top:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}.gp-prog i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ec4899,#8b5cf6)}' +
+  '.gp-rate{margin-top:12px;font-size:13px}.gp-rate b{font-size:15px}' +
   '.gp-tcards{display:grid;grid-template-columns:1fr 1fr;gap:12px}' +
-  '.gp-tcard{padding:10px;border-radius:16px;border:1px solid var(--g-line);background:var(--g-s);display:flex;flex-direction:column}' +
-  '.gp-tcard b{margin-top:10px;font-size:14px;font-weight:600}.gp-tcard span{font-size:12px;color:var(--g-muted);line-height:1.35;margin-top:2px}' +
-  '.gp-thumb{--s:.4;position:relative;height:190px;border-radius:12px;overflow:hidden;background:var(--g-bg2);border:1px solid var(--g-line)}' +
-  '.gp-thumb iframe{position:absolute;top:0;left:50%;width:390px;height:620px;border:0;transform:translateX(-50%) scale(var(--s));transform-origin:50% 0;pointer-events:none}' +
-  '.gp-pv{height:calc(100vh - 210px);min-height:380px;border-radius:16px;overflow:hidden;border:1px solid var(--g-line2);background:var(--g-bg2)}.gp-pv iframe{width:100%;height:100%;border:0;background:#fff}' +
-  '.gp-hero-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--g-accl);background:var(--g-accs);color:var(--g-acct);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}' +
-  '@media (hover:hover){.gp-hero-btn:hover{background:rgba(52,98,224,.22)}}' +
-  '@media (max-width:480px){.gp-tcard .gp-row{flex-direction:column}.gp-tcard .gp-btn{width:100%;flex:1 1 auto!important}.gp-tcard .gp-btn.sm{min-height:40px}}' +
-  '@media (min-width:768px){.gp{--g-w:760px}.gp-body{padding:32px 24px 64px}.gp-grid{grid-template-columns:repeat(4,1fr)}.gp-list{grid-template-columns:1fr 1fr}.gp-thumb{--s:.5;height:250px}.gp-tpls{grid-template-columns:repeat(4,1fr)}}' +
+  '.gp-tcard{padding:10px;border-radius:18px;border:1px solid rgba(139,92,246,.25);background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 65%);display:flex;flex-direction:column}' +
+  '.gp-tcard b{margin-top:10px;font-size:14px}.gp-tcard span{font-size:11px;color:#7f8cab;line-height:1.35;margin-top:2px}' +
+  '.gp-thumb{position:relative;height:190px;border-radius:12px;overflow:hidden;background:#000;border:1px solid rgba(255,255,255,.08)}' +
+  '.gp-thumb iframe{position:absolute;top:0;left:0;width:390px;height:620px;border:0;transform:scale(.4);transform-origin:0 0;pointer-events:none}' +
+  '.gp-pv{height:calc(100vh - 210px);min-height:380px;border-radius:16px;overflow:hidden;border:1px solid rgba(139,92,246,.3);background:#000}.gp-pv iframe{width:100%;height:100%;border:0;background:#fff}' +
+  '.gp-hero-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:12px;padding:12px;border-radius:14px;border:1px solid rgba(139,92,246,.45);background:rgba(139,92,246,.1);color:#c4b5fd;font:800 12px inherit;letter-spacing:.12em;cursor:pointer}' +
+  '.gp{--g-grad:linear-gradient(135deg,#7c5cff 0%,#4f7cff 55%,#2f9bff 100%);--g-glass:linear-gradient(180deg,rgba(255,255,255,.065),rgba(255,255,255,.018) 55%,rgba(255,255,255,.012));--g-ease:cubic-bezier(.22,.8,.24,1);--g-w:640px;background:radial-gradient(700px 380px at 15% -100px,rgba(124,92,255,.24),transparent 70%),radial-gradient(560px 340px at 100% -40px,rgba(59,130,246,.18),transparent 70%),#060814}' +
+  '.gp-top{padding-left:max(14px,calc((100% - var(--g-w))/2 + 14px));padding-right:max(14px,calc((100% - var(--g-w))/2 + 14px));background:rgba(8,10,24,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid rgba(139,120,255,.18);box-shadow:0 10px 30px rgba(90,80,255,.10)}' +
+  '.gp-body{max-width:var(--g-w);width:100%;margin-left:auto;margin-right:auto;animation:gpin .4s var(--g-ease)}' +
+  '@keyframes gpin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}' +
+  '.gp-card,.gp-item,.gp-tile,.gp-stat,.gp-hero,.gp-tcard,.gp-note,.gp-tpl{border-radius:20px;background:var(--g-glass),#0e1428;border:1px solid rgba(122,132,255,.20);box-shadow:0 12px 30px rgba(2,4,14,.5),inset 0 1px 0 rgba(255,255,255,.06)}' +
+  '.gp-stat,.gp-tile,.gp-tpl{border-radius:16px}' +
+  '.gp-hero{background:radial-gradient(380px 200px at 100% 0,rgba(236,72,153,.18),transparent 70%),radial-gradient(360px 220px at 0 100%,rgba(124,92,255,.22),transparent 70%),var(--g-glass),#0e1428;border-color:rgba(139,120,255,.34);box-shadow:0 18px 44px rgba(90,80,255,.22),inset 0 1px 0 rgba(255,255,255,.08)}' +
+  '.gp-item,.gp-tcard,.gp-btn,.gp-chip,.gp-back,.gp-tpl,.gp-hero-btn{transition:transform .22s var(--g-ease),box-shadow .28s var(--g-ease),border-color .28s var(--g-ease),background-color .28s,background-position .5s var(--g-ease),filter .25s,opacity .2s}' +
+  '@media (hover:hover){.gp-item:hover,.gp-tcard:hover,.gp-tpl:hover{transform:translateY(-2px);border-color:rgba(139,120,255,.42);box-shadow:0 18px 38px rgba(2,4,14,.6),0 0 26px rgba(110,90,255,.2)}.gp-btn:hover:not(:disabled){filter:brightness(1.09);box-shadow:0 12px 30px rgba(110,90,255,.5)}.gp-btn.ghost:hover{border-color:rgba(139,120,255,.45);box-shadow:0 0 20px rgba(110,90,255,.25)}.gp-back:hover{border-color:rgba(139,120,255,.45);box-shadow:0 0 18px rgba(110,90,255,.3)}}' +
+  '.gp-item:active,.gp-tcard:active{transform:scale(.985)}' +
+  '.gp-btn{font-family:inherit;font-size:13px;font-weight:800;background:var(--g-grad);background-size:140% 100%;box-shadow:0 10px 26px rgba(110,90,255,.4),inset 0 1px 0 rgba(255,255,255,.22)}' +
+  '.gp-btn:active{transform:scale(.97);background-position:100% 0}' +
+  '.gp-btn.ghost{background:var(--g-glass),rgba(255,255,255,.03);box-shadow:none}' +
+  '.gp-btn.gold{box-shadow:0 10px 28px rgba(250,204,21,.32),inset 0 1px 0 rgba(255,255,255,.4)}' +
+  '.gp-btn.green{box-shadow:0 10px 26px rgba(34,197,94,.34),inset 0 1px 0 rgba(255,255,255,.25)}' +
+  '.gp-btn.red{box-shadow:0 10px 24px rgba(239,68,68,.3)}' +
+  '.gp-tpl.on,.gp-chip.on{box-shadow:0 0 0 1px rgba(139,120,255,.6),0 0 28px rgba(124,92,255,.3)}' +
+  '.gp-chip{background:var(--g-glass),#0c1124}' +
+  '.gp-chip.on{background:var(--g-grad);border-color:transparent;color:#fff}' +
+  '.gp input[type=text],.gp input[type=password],.gp input[type=url],.gp textarea{border-radius:14px;border:1px solid rgba(139,120,255,.22);background:rgba(5,7,18,.7);transition:border-color .25s,box-shadow .25s}' +
+  '.gp input:focus,.gp textarea:focus{border-color:rgba(139,120,255,.9);box-shadow:0 0 0 3px rgba(124,92,255,.22),0 0 22px rgba(124,92,255,.22)}' +
+  '.gp-bar i{background:linear-gradient(180deg,#c084fc,#7c5cff);box-shadow:0 0 14px rgba(124,92,255,.45);border-radius:5px 5px 2px 2px}' +
+  '.gp-prog i{background:var(--g-grad);box-shadow:0 0 14px rgba(124,92,255,.6)}' +
+  '.gp-big{background:linear-gradient(180deg,#fff,#cbbdff);-webkit-background-clip:text;background-clip:text;color:transparent}' +
+  '.gp-list>*,.gp-tcards>*,.gp-grid>*{animation:gpin .5s var(--g-ease) both}' +
+  '.gp-thumb{--s:.4;position:relative}' +
+  '.gp-thumb iframe{left:50%;transform:translateX(-50%) scale(var(--s));transform-origin:50% 0}' +
+  '@media (max-width:480px){.gp-tcard .gp-row{flex-direction:column}.gp-tcard .gp-btn{width:100%;flex:1 1 auto!important}}' +
+  '@media (min-width:768px){.gp{--g-w:760px}.gp-body{padding-left:24px;padding-right:24px}.gp-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gp-grid{grid-template-columns:repeat(4,1fr)}.gp-thumb{--s:.5;height:250px}.gp-tpls{grid-template-columns:repeat(4,1fr)}}' +
   '@media (min-width:1100px){.gp{--g-w:960px}.gp-tcards{grid-template-columns:repeat(4,1fr)}}' +
-  '@media (prefers-reduced-motion:reduce){.gp *,.gp-body{animation-duration:.01s!important;transition-duration:.01s!important}}';
+  '@media (prefers-reduced-motion:reduce){.gp-list>*,.gp-tcards>*,.gp-grid>*,.gp-body{animation:none}}';
 
   function ensureDom() {
     if (root) return;
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     root = document.createElement('div'); root.id = 'gdxp'; root.className = 'gp'; root.hidden = true;
-    root.innerHTML = '<div class="gp-top"><button type="button" class="gp-back" id="gpBack"><i>&#8249;</i>Back</button><div class="gp-title" id="gpTitle"></div></div><div class="gp-body" id="gpBody"></div>';
+    root.innerHTML = '<div class="gp-top"><button type="button" class="gp-back" id="gpBack"><i>&#8249;</i>BACK</button><div class="gp-title" id="gpTitle"></div></div><div class="gp-body" id="gpBody"></div>';
     document.body.appendChild(root);
     body = $('gpBody'); titleEl = $('gpTitle');
     $('gpBack').addEventListener('click', back);
@@ -221,7 +239,7 @@
     var s = size || 44, st = 'width:' + s + 'px;height:' + s + 'px;border-radius:50%;flex:0 0 ' + s + 'px;';
     if (p && p.imageUrl) return '<img src="' + esc(p.imageUrl) + '" alt="" referrerpolicy="no-referrer" style="' + st + 'object-fit:cover;background:#111">';
     var ch = (Array.from(String((p && (p.displayName || p.channelName)) || 'G').trim())[0] || 'G').toUpperCase();
-    return '<div style="' + st + 'display:grid;place-items:center;background:#1e232c;color:#aab3c2;font-weight:600">' + esc(ch) + '</div>';
+    return '<div style="' + st + 'display:grid;place-items:center;background:linear-gradient(135deg,#6366f1,#ec4899);font-weight:800">' + esc(ch) + '</div>';
   }
 
   function renderForm(args) {
@@ -229,7 +247,7 @@
     var tpl = edit ? p.templateKey : (args.templateKey || lastKey);
     verified = null; pendingLogo = null; removeLogo = false;
     if (logoObjUrl) { try { URL.revokeObjectURL(logoObjUrl); } catch (e) { /* ignore */ } logoObjUrl = ''; }
-    titleEl.textContent = edit ? 'Edit landing page' : 'Buy now: create your page';
+    titleEl.textContent = edit ? 'EDIT LANDING PAGE' : 'BUY NOW: CREATE YOUR PAGE';
 
     var tplHtml = TEMPLATES.map(function (t) {
       return '<button type="button" class="gp-tpl' + (t.key === tpl ? ' on' : '') + '" data-tpl="' + esc(t.key) + '"><b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span></button>';
@@ -238,18 +256,18 @@
     var h = '';
     if (!edit) h += '<div class="gp-note">Fill this short form and we create your landing page and the Meta tracking. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted and are never shown again.</div>';
 
-    h += '<div class="gp-card"><div class="gp-h">1. Design</div><div class="gp-sub">' + (edit ? 'You can switch the design.' : 'Your selected design is already chosen. You can change it here.') + '</div><div class="gp-tpls" id="gp-tpl">' + tplHtml + '</div><div class="gp-err" data-err="templateKey"></div></div>';
+    h += '<div class="gp-card"><div class="gp-h">1. DESIGN</div><div class="gp-sub">' + (edit ? 'You can switch the design.' : 'Your selected design is already chosen. You can change it here.') + '</div><div class="gp-tpls" id="gp-tpl">' + tplHtml + '</div><div class="gp-err" data-err="templateKey"></div></div>';
 
     if (!edit) {
-      h += '<div class="gp-card"><div class="gp-h">2. Meta pixel</div><div class="gp-sub">From Meta Events Manager &gt; your Pixel &gt; Settings.</div>' +
+      h += '<div class="gp-card"><div class="gp-h">2. META PIXEL</div><div class="gp-sub">From Meta Events Manager &gt; your Pixel &gt; Settings.</div>' +
         '<label for="gp-pixel">Pixel ID</label><input type="text" id="gp-pixel" inputmode="numeric" autocomplete="off" placeholder="e.g. 1234567890123456"><div class="gp-err" data-err="pixelId"></div>' +
         '<label for="gp-capi">CAPI Access Token</label><input type="password" id="gp-capi" autocomplete="new-password" placeholder="Paste the Conversions API token"><div class="gp-err" data-err="capiToken"></div>' +
         '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div>' +
-        '<label>Campaign tracking parameters</label><div class="gp-sub" style="margin:0 0 6px">Add this in your Meta ad &gt; Tracking &gt; URL parameters. Then every join is linked to its campaign, ad set and ad.</div><div class="gp-code" id="gp-params">' + esc(AD_PARAMS) + '</div><button type="button" class="gp-btn sm ghost" id="gp-copyparams" style="margin-top:8px">Copy parameters</button></div>';
+        '<label>Campaign tracking parameters</label><div class="gp-sub" style="margin:0 0 6px">Add this in your Meta ad &gt; Tracking &gt; URL parameters. Then every join is linked to its campaign, ad set and ad.</div><div class="gp-code" id="gp-params">' + esc(AD_PARAMS) + '</div><button type="button" class="gp-btn sm ghost" id="gp-copyparams" style="margin-top:8px">COPY PARAMETERS</button></div>';
 
       h += '<div class="gp-card"><div class="gp-h">3. TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can be used in one page only. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
         '<label for="gp-bot">Bot Token</label><input type="password" id="gp-bot" autocomplete="new-password" placeholder="123456789:ABC..."><div class="gp-err" data-err="botToken"></div>' +
-        '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">Verify</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
+        '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
         '<div class="gp-ok warn" style="margin-top:10px">Heads up: connecting replaces any webhook this bot already has.</div></div>';
     } else {
       h += '<div class="gp-card"><div class="gp-h">META PIXEL &amp; CONNECTION</div><div class="gp-sub">Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b> (the bot and channel cannot be changed here). Saved tokens are encrypted and never shown.</div>' +
@@ -258,21 +276,21 @@
         '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" value="' + esc(p.testEventCode) + '" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div></div>';
     }
 
-    h += '<div class="gp-card"><div class="gp-h">' + (edit ? 'Page details' : '4. Page details') + '</div>' +
+    h += '<div class="gp-card"><div class="gp-h">' + (edit ? 'PAGE DETAILS' : '4. PAGE DETAILS') + '</div>' +
       '<label for="gp-pagename">Landing page name <small>(only you see it; optional)</small></label><input type="text" id="gp-pagename" maxlength="60" autocomplete="off" value="' + esc(edit ? p.pageName : '') + '" placeholder="e.g. Summer campaign"><div class="gp-err" data-err="pageName"></div>' +
       '<label for="gp-name">Channel name <small>(shown on the page)</small></label><input type="text" id="gp-name" maxlength="60" autocomplete="off" value="' + esc(edit ? p.channelName : '') + '" placeholder="e.g. My Community"><div class="gp-err" data-err="channelName"></div>' +
       '<label for="gp-channelurl">Channel URL <small>(optional, e.g. https://t.me/yourchannel)</small></label><input type="url" id="gp-channelurl" maxlength="200" autocomplete="off" value="' + esc(edit ? (p.channelUrl || '') : '') + '" placeholder="https://t.me/yourchannel"><div class="gp-err" data-err="channelUrl"></div>' +
       '<label>Channel logo <small>(PNG, JPG or WebP, max 1 MB)</small></label>' +
       '<div class="gp-row" style="align-items:center"><div id="gp-logo-prev">' + avatar(edit ? p : null, 64) + '</div><div style="flex:1;display:flex;flex-direction:column;gap:8px">' +
-      '<button type="button" class="gp-btn sm ghost" id="gp-logo-btn">Upload logo</button>' +
-      ((edit && p.imageUrl) ? '<button type="button" class="gp-btn sm ghost" id="gp-logo-rm">Remove logo</button>' : '') + '</div></div>' +
+      '<button type="button" class="gp-btn sm ghost" id="gp-logo-btn">UPLOAD LOGO</button>' +
+      ((edit && p.imageUrl) ? '<button type="button" class="gp-btn sm ghost" id="gp-logo-rm">REMOVE LOGO</button>' : '') + '</div></div>' +
       '<input type="file" id="gp-logo" accept="image/png,image/jpeg,image/webp" hidden><div class="gp-err" data-err="logo"></div>' +
       '<div class="gp-sub" id="gp-logo-note" style="margin:6px 0 0">' + (edit && p.imageUrl && !p.hasUploadedLogo ? 'This page uses an image link from before. Uploading a logo replaces it.' : 'The logo appears in your selected design.') + '</div></div>';
 
-    if (cfg && cfg.turnstileAvailable) h += '<div class="gp-card"><div class="gp-h">Protection</div><label class="gp-check"><input type="checkbox" id="gp-ts"' + (edit && p.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label></div>';
+    if (cfg && cfg.turnstileAvailable) h += '<div class="gp-card"><div class="gp-h">PROTECTION</div><label class="gp-check"><input type="checkbox" id="gp-ts"' + (edit && p.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label></div>';
 
     h += '<div class="gp-err" id="gp-top-err" style="margin:0 0 10px;font-size:13.5px"></div>';
-    h += '<button type="button" class="gp-btn gold wide" id="gp-submit">' + (edit ? 'Save changes' : 'Create landing page') + '</button>';
+    h += '<button type="button" class="gp-btn gold wide" id="gp-submit">' + (edit ? 'SAVE CHANGES' : 'CREATE LANDING PAGE') + '</button>';
     body.innerHTML = h;
 
     body.querySelectorAll('[data-tpl]').forEach(function (b) {
@@ -346,7 +364,7 @@
     }).catch(function (e) {
       verified = null; res.innerHTML = '';
       setErr(e.field === 'botToken' ? 'botToken' : 'channelId', errText(e));
-    }).then(function () { btn.disabled = false; btn.textContent = 'Verify'; });
+    }).then(function () { btn.disabled = false; btn.textContent = 'VERIFY'; });
   }
 
   function collect(edit) {
@@ -393,7 +411,7 @@
     }
     var btn = $('gp-submit'), label = btn.textContent;
     btn.disabled = true;
-    btn.innerHTML = '<span class="gp-spin"></span> ' + (edit ? 'Saving...' : 'CHECKING BOT, CHANNEL &amp; PIXEL...');
+    btn.innerHTML = '<span class="gp-spin"></span> ' + (edit ? 'SAVING...' : 'CHECKING BOT, CHANNEL &amp; PIXEL...');
     var logoFile = pendingLogo, dropLogo = removeLogo, warn = '';
     var req = edit ? api('/api/projects/' + p.id, { method: 'PATCH', body: o }) : api('/api/projects', { method: 'POST', body: o });
     req.then(function (d) {
@@ -434,8 +452,8 @@
   function breakdownTable(a, dim) {
     var rows = (a.breakdowns[dim] || []);
     if (!rows.length) return '<div class="gp-sub" style="margin:0">No traffic yet.</div>';
-    return '<table class="gp-tbl"><tr><th>' + esc((dim.replace('_', ' ')).replace(/^./, function (c) { return c.toUpperCase(); })) + '</th><th>Visits</th><th>Clicks</th><th>Join req.</th><th>Conv.</th></tr>' + rows.map(function (r) {
-      var label = r.unattributed ? 'Unattributed / unknown' : (dim === 'source_type' ? esc(SRC[r.key] || r.key) : esc(r.name || r.key) + (r.name && r.key !== r.name ? '<br><small style="color:#7f8999">' + esc(r.key) + '</small>' : ''));
+    return '<table class="gp-tbl"><tr><th>' + esc(dim.replace('_', ' ').toUpperCase()) + '</th><th>VISITS</th><th>CLICKS</th><th>JOIN REQ.</th><th>CONV.</th></tr>' + rows.map(function (r) {
+      var label = r.unattributed ? 'Unattributed / unknown' : (dim === 'source_type' ? esc(SRC[r.key] || r.key) : esc(r.name || r.key) + (r.name && r.key !== r.name ? '<br><small style="color:#7f8cab">' + esc(r.key) + '</small>' : ''));
       return '<tr><td>' + label + '</td><td>' + r.visits + '</td><td>' + r.clicks + '</td><td>' + r.joinRequests + '</td><td>' + rate(r.conversionRate) + '</td></tr>';
     }).join('') + '</table>';
   }
@@ -450,27 +468,27 @@
       '<div class="gp-sub" style="margin:2px 0 0">' + num(d.joinRequests) + ' today &middot; only actual Telegram Join Requests are counted (a click or a Telegram redirect is not a Join Request)</div></div>';
 
     h += '<div class="gp-grid" style="margin-bottom:12px">' +
-      tile('Total visitors', num(t.uniqueVisitors), num(t.pageViews) + ' page views') +
+      tile('TOTAL VISITORS', num(t.uniqueVisitors), num(t.pageViews) + ' page views') +
       tile('TODAY&#39;S VISITORS', num(d.uniqueVisitors)) +
-      tile('Total clicks', num(t.totalClicks), 'tracked JOIN NOW taps') +
+      tile('TOTAL CLICKS', num(t.totalClicks), 'tracked JOIN NOW taps') +
       tile('TODAY&#39;S CLICKS', num(d.totalClicks)) +
-      tile('Join now clicks', num(t.joinClicks), 'people who clicked') +
-      tile('Join requests', num(t.joinRequests), 'actual Telegram requests') + '</div>';
-    h += '<div class="gp-tile" style="margin-bottom:12px"><small>Clicked but left</small><b>' + num(t.clickedButLeft) + '</b><div class="gp-tsub">Pressed JOIN NOW, no Join Request within ' + esc(a.leftWindowMinutes) + ' minutes.' +
+      tile('JOIN NOW CLICKS', num(t.joinClicks), 'people who clicked') +
+      tile('JOIN REQUESTS', num(t.joinRequests), 'actual Telegram requests') + '</div>';
+    h += '<div class="gp-tile" style="margin-bottom:12px"><small>CLICKED BUT LEFT</small><b>' + num(t.clickedButLeft) + '</b><div class="gp-tsub">Pressed JOIN NOW, no Join Request within ' + esc(a.leftWindowMinutes) + ' minutes.' +
       (t.clickedPending ? ' ' + num(t.clickedPending) + ' more still inside that window are not counted yet.' : '') + ' A request that arrives later is never counted as left.</div></div>';
 
-    h += '<div class="gp-card"><div class="gp-h">Rates</div>' +
+    h += '<div class="gp-card"><div class="gp-h">RATES</div>' +
       rateRow('Conversion Rate', r.conversionRate, 'Join Requests &divide; Visitors &times; 100') +
       rateRow('Join Request Rate', r.joinRequestRate, 'Join Requests &divide; JOIN NOW Clicks &times; 100') +
       rateRow('Left Rate', r.leftRate, 'Clicked but Left &divide; Eligible JOIN NOW Clicks &times; 100 (eligible: ' + num(t.eligibleClicks) + ')') +
       '<div class="gp-sub" style="margin:10px 0 0">&mdash; means no data yet (the divisor is zero). Day boundary: ' + esc(a.timezone) + '.</div></div>';
 
-    h += '<div class="gp-card"><div class="gp-h">Funnel</div>' + a.funnel.map(function (f, i) {
-      return '<div class="gp-code" style="margin-top:' + (i ? 6 : 0) + 'px"><b>' + esc(f.label) + ':</b> ' + (f.value === null ? 'Unavailable' : num(f.value)) + (f.note && f.value === null ? '<br><small style="color:#7f8999">' + esc(f.note) + '</small>' : '') + '</div>';
+    h += '<div class="gp-card"><div class="gp-h">FUNNEL</div>' + a.funnel.map(function (f, i) {
+      return '<div class="gp-code" style="margin-top:' + (i ? 6 : 0) + 'px"><b>' + esc(f.label) + ':</b> ' + (f.value === null ? 'Unavailable' : num(f.value)) + (f.note && f.value === null ? '<br><small style="color:#7f8cab">' + esc(f.note) + '</small>' : '') + '</div>';
     }).join('') + '<div class="gp-sub" style="margin:10px 0 0">Meta (CAPI) delivery of Join Requests: sent <b>' + a.capi.sent + '</b> &middot; will retry <b>' + (a.capi.pendingRetry + a.capi.pending) + '</b> &middot; failed <b>' + a.capi.failed + '</b> &middot; not from a Meta ad (not sent) <b>' + (a.capi.skipped || 0) + '</b>' +
       (a.otherJoinRequests ? '<br>Join requests not made through your page (never sent to Meta): <b>' + a.otherJoinRequests + '</b>' : '') + '</div></div>';
 
-    h += '<div class="gp-card"><div class="gp-h">Campaign visitors</div><div class="gp-chips" id="d-dims" style="margin-bottom:10px">' + DIMS.map(function (x, i) {
+    h += '<div class="gp-card"><div class="gp-h">CAMPAIGN VISITORS</div><div class="gp-chips" id="d-dims" style="margin-bottom:10px">' + DIMS.map(function (x, i) {
       return '<button type="button" class="gp-chip' + (i === 0 ? ' on' : '') + '" data-dim="' + x[0] + '">' + x[1] + '</button>';
     }).join('') + '</div><div id="d-bd">' + breakdownTable(a, 'campaign') + '</div></div>';
     return h;
@@ -478,28 +496,28 @@
 
   // ---------- YOUR SERVICES / YOUR LANDING PAGES / DESIGNS (always loaded from the database) ----------
   function tabs(active) {
-    return '<div class="gp-row" style="margin:0 0 14px"><button type="button" class="gp-btn sm ' + (active === 'services' ? 'gold' : 'ghost') + '" data-tab="list" style="flex:1">Your services</button>' +
-      '<button type="button" class="gp-btn sm ' + (active === 'orders' ? 'gold' : 'ghost') + '" data-tab="orders" style="flex:1">Orders</button></div>';
+    return '<div class="gp-row" style="margin:0 0 14px"><button type="button" class="gp-btn sm ' + (active === 'services' ? 'gold' : 'ghost') + '" data-tab="list" style="flex:1">YOUR SERVICES</button>' +
+      '<button type="button" class="gp-btn sm ' + (active === 'orders' ? 'gold' : 'ghost') + '" data-tab="orders" style="flex:1">ORDERS</button></div>';
   }
   function bindTabs() {
     body.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { stack = [{ screen: b.getAttribute('data-tab'), args: {} }]; render(); }); });
   }
   function dateOnly(v) { try { return new Date(v).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { return ''; } }
   function retryBox(fn, e) {
-    body.innerHTML = '<div class="gp-empty">' + esc(errText(e)) + '<br><br><button type="button" class="gp-btn sm ghost" id="gp-retry">Try again</button></div>';
+    body.innerHTML = '<div class="gp-empty">' + esc(errText(e)) + '<br><br><button type="button" class="gp-btn sm ghost" id="gp-retry">TRY AGAIN</button></div>';
     var r = $('gp-retry'); if (r) r.addEventListener('click', fn);
   }
 
   // Your Services: a short menu. The landing pages themselves live one level deeper.
   function renderList() {
-    titleEl.textContent = 'Your services';
+    titleEl.textContent = 'YOUR SERVICES';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/services').then(function (d) {
       var n = d.landingPages.length;
       var h = tabs('services') +
-        '<button type="button" class="gp-item" id="gp-lp-tile"><span class="gp-ico">&#9636;</span><span style="flex:1"><b>Your Landing Pages</b><span>' + n + ' page' + (n === 1 ? '' : 's') + ' &middot; create, edit and track</span></span><i style="font-style:normal;font-size:22px;color:#7f8999">&#8250;</i></button>';
+        '<button type="button" class="gp-item" id="gp-lp-tile"><span class="gp-ico">&#9636;</span><span style="flex:1"><b>Your Landing Pages</b><span>' + n + ' page' + (n === 1 ? '' : 's') + ' &middot; create, edit and track</span></span><i style="font-style:normal;font-size:22px;color:#7f8cab">&#8250;</i></button>';
       if (d.otherServices.length) {
-        h += '<div class="gp-h" style="margin:18px 0 8px">Other services</div>' + d.otherServices.map(function (o) {
+        h += '<div class="gp-h" style="margin:18px 0 8px">OTHER SERVICES</div>' + d.otherServices.map(function (o) {
           return '<div class="gp-card"><div style="display:flex;justify-content:space-between;gap:10px"><div><b>' + esc(o.name) + '</b><div class="gp-sub" style="margin:2px 0 0">Order ' + esc(o.orderCode) + ' &middot; ' + esc(dateOnly(o.createdAt)) + '</div></div><span class="gp-chip2">' + esc(String(o.status).toUpperCase()) + '</span></div></div>';
         }).join('');
       }
@@ -518,7 +536,7 @@
 
   // Your Landing Pages: totals + searchable list. Each entry: name, channel, design, status, Edit, Analytics.
   function renderPages() {
-    titleEl.textContent = 'Your landing pages';
+    titleEl.textContent = 'YOUR LANDING PAGES';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/landing-pages').then(function (d) {
       var ov = d.overview, pages = d.pages, h = '';
@@ -530,12 +548,12 @@
       h += '<div class="gp-hero"><small>JOIN REQUESTS &middot; ALL TIME</small><div class="gp-big">' + num(ov.totalJoins) + '</div>' +
         '<div class="gp-sub" style="margin:2px 0 8px">' + num(ov.todayJoins) + ' today &middot; counted from real Telegram Join Requests</div>' + bars(ov.series) + '</div>';
       h += '<div class="gp-grid" style="margin-bottom:12px">' +
-        '<div class="gp-tile"><small>Active pages</small><b>' + ov.activePages + '<em> / ' + ov.totalPages + '</em></b></div>' +
-        '<div class="gp-tile"><small>Visitors</small><b>' + num(ov.visitors) + '</b></div>' +
+        '<div class="gp-tile"><small>ACTIVE PAGES</small><b>' + ov.activePages + '<em> / ' + ov.totalPages + '</em></b></div>' +
+        '<div class="gp-tile"><small>VISITORS</small><b>' + num(ov.visitors) + '</b></div>' +
         '<div class="gp-tile"><small>CLICKS &middot; ALL TIME</small><b>' + num(ov.totalClicks) + '</b></div>' +
-        '<div class="gp-tile"><small>Conversion</small><b>' + rate(ov.conversionRate) + '</b></div></div>';
-      if (ov.best) h += '<div class="gp-tile" style="margin-bottom:12px;display:flex;align-items:center;gap:12px"><span style="font-size:24px">&#127942;</span><div style="min-width:0"><small>Best performer</small><b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ov.best.name) + ' &middot; ' + num(ov.best.joins) + '</b></div></div>';
-      h += '<div class="gp-h" style="margin:14px 0 8px">All pages</div><input type="text" id="gp-search" placeholder="Search pages..." autocomplete="off" style="margin-bottom:10px"><div id="gp-plist"></div>';
+        '<div class="gp-tile"><small>CONVERSION</small><b>' + rate(ov.conversionRate) + '</b></div></div>';
+      if (ov.best) h += '<div class="gp-tile" style="margin-bottom:12px;display:flex;align-items:center;gap:12px"><span style="font-size:24px">&#127942;</span><div style="min-width:0"><small>BEST PERFORMER</small><b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ov.best.name) + ' &middot; ' + num(ov.best.joins) + '</b></div></div>';
+      h += '<div class="gp-h" style="margin:14px 0 8px">ALL PAGES</div><input type="text" id="gp-search" placeholder="Search pages..." autocomplete="off" style="margin-bottom:10px"><div id="gp-plist"></div>';
       body.innerHTML = h;
       $('gp-new').addEventListener('click', function () { push('designs', {}); });
       var max = 1; pages.forEach(function (p) { if (p.stats.joins > max) max = p.stats.joins; });
@@ -550,10 +568,10 @@
             '<span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div>' +
             '<div class="gp-prog"><i style="width:' + Math.round(p.stats.joins / max * 100) + '%"></i></div>' +
             '<div class="gp-sub" style="margin:4px 0 0">' + num(p.stats.joins) + ' join requests &middot; ' + num(p.stats.clicks) + ' clicks &middot; ' + num(p.stats.visitors) + ' visitors</div>' +
-            '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" data-edit="' + esc(p.id) + '" style="flex:1">Edit</button>' +
-            '<button type="button" class="gp-btn sm green" data-open="' + esc(p.id) + '" style="flex:1">Analytics</button></div>' +
-            '<div class="gp-row" style="margin-top:8px"><button type="button" class="gp-btn sm ghost" data-lcopy="' + esc(p.id) + '" style="flex:1">Copy link</button>' +
-            '<button type="button" class="gp-btn sm ghost" data-lprev="' + esc(p.id) + '" style="flex:1">Preview</button></div></div>';
+            '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" data-edit="' + esc(p.id) + '" style="flex:1">EDIT</button>' +
+            '<button type="button" class="gp-btn sm green" data-open="' + esc(p.id) + '" style="flex:1">ANALYTICS</button></div>' +
+            '<div class="gp-row" style="margin-top:8px"><button type="button" class="gp-btn sm ghost" data-lcopy="' + esc(p.id) + '" style="flex:1">COPY LINK</button>' +
+            '<button type="button" class="gp-btn sm ghost" data-lprev="' + esc(p.id) + '" style="flex:1">PREVIEW</button></div></div>';
         }).join('') : '<div class="gp-empty">No page matches your search.</div>';
         body.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { push('detail', { id: b.getAttribute('data-open') }); }); });
         body.querySelectorAll('[data-edit]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-edit')); if (p) push('form', { project: p }); }); });
@@ -572,27 +590,27 @@
     push('form', { templateKey: key });
   }
   function renderDesigns() {
-    titleEl.textContent = 'Choose a design';
+    titleEl.textContent = 'CHOOSE A DESIGN';
     var h = '<div class="gp-note">Pick one of the four designs. PREVIEW shows the full page. BUY NOW continues with that design. The page you publish looks exactly like its preview.</div><div class="gp-tcards">' +
       TEMPLATES.slice(0, 4).map(function (t) {
         return '<div class="gp-tcard"><div class="gp-thumb"><iframe src="/preview/landing/' + esc(t.key) + '" sandbox="" loading="lazy" tabindex="-1" title="' + esc(t.name) + '"></iframe></div>' +
           '<b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span>' +
-          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm ghost" data-prev="' + esc(t.key) + '" style="flex:1">Preview</button><button type="button" class="gp-btn sm gold" data-buy="' + esc(t.key) + '" style="flex:1">Buy now</button></div></div>';
+          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm ghost" data-prev="' + esc(t.key) + '" style="flex:1">PREVIEW</button><button type="button" class="gp-btn sm gold" data-buy="' + esc(t.key) + '" style="flex:1">BUY NOW</button></div></div>';
       }).join('') + '</div>';
     body.innerHTML = h;
     body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { push('preview', { key: b.getAttribute('data-prev') }); }); });
     body.querySelectorAll('[data-buy]').forEach(function (b) { b.addEventListener('click', function () { buyDesign(b.getAttribute('data-buy')); }); });
   }
   function renderPreview(key) {
-    titleEl.textContent = tplName(key) + ' preview';
+    titleEl.textContent = tplName(key).toUpperCase() + ' PREVIEW';
     body.innerHTML = '<div class="gp-pv"><iframe src="/preview/landing/' + esc(key) + '" sandbox="" title="' + esc(tplName(key)) + '"></iframe></div>' +
-      '<div class="gp-row" style="margin-top:12px"><button type="button" class="gp-btn ghost" id="pv-back" style="flex:1">&#8249; Back</button><button type="button" class="gp-btn gold" id="pv-buy" style="flex:1">Buy now</button></div>';
+      '<div class="gp-row" style="margin-top:12px"><button type="button" class="gp-btn ghost" id="pv-back" style="flex:1">&#8249; BACK</button><button type="button" class="gp-btn gold" id="pv-buy" style="flex:1">BUY NOW</button></div>';
     $('pv-back').addEventListener('click', back);
     $('pv-buy').addEventListener('click', function () { buyDesign(key); });
   }
 
   function renderOrders() {
-    titleEl.textContent = 'Orders';
+    titleEl.textContent = 'ORDERS';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/my-orders').then(function (d) {
       var h = tabs('orders');
@@ -601,7 +619,7 @@
         return '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div style="min-width:0"><b>' + esc(o.service) + '</b>' +
           '<div class="gp-sub" style="margin:2px 0 0">Order ' + esc(o.code) + ' &middot; ' + esc(dateOnly(o.createdAt)) + (o.landingPageId ? '<br>Landing page ID ' + esc(o.landingPageId) : '') + '</div></div><span class="gp-chip2">' + esc(String(o.status).toUpperCase()) + '</span></div>' +
           (o.link ? '<div class="gp-url" style="margin-top:10px"><span style="flex:1">' + esc(o.pageUrl) + '</span></div>' : '') +
-          '<div class="gp-row" style="margin-top:10px">' + (o.link ? '<button type="button" class="gp-btn sm" data-ocopy="' + esc(o.id) + '" style="flex:1">Copy link</button>' : '') + '<button type="button" class="gp-btn sm ghost" data-order="' + esc(o.id) + '" style="flex:1">View details</button></div></div>';
+          '<div class="gp-row" style="margin-top:10px">' + (o.link ? '<button type="button" class="gp-btn sm" data-ocopy="' + esc(o.id) + '" style="flex:1">COPY LINK</button>' : '') + '<button type="button" class="gp-btn sm ghost" data-order="' + esc(o.id) + '" style="flex:1">VIEW DETAILS</button></div></div>';
       }).join('');
       body.innerHTML = h; bindTabs();
       body.querySelectorAll('[data-order]').forEach(function (b) { b.addEventListener('click', function () { push('order', { id: b.getAttribute('data-order') }); }); });
@@ -610,15 +628,15 @@
   }
 
   function renderOrder(id) {
-    titleEl.textContent = 'Order details';
+    titleEl.textContent = 'ORDER DETAILS';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/my-orders/' + id).then(function (d) {
       var o = d.order;
       var h = '<div class="gp-card"><div style="display:flex;justify-content:space-between;gap:10px"><div><b style="font-size:16px">' + esc(o.service) + '</b><div class="gp-sub" style="margin:2px 0 0">Order ' + esc(o.code) + '<br>' + esc(fmtDate(o.createdAt)) + '<br>Amount: ' + esc(o.amount.toFixed(2)) + '</div></div><span class="gp-chip2">' + esc(String(o.status).toUpperCase()) + '</span></div></div>';
       if (d.project) {
         var p = d.project;
-        h += '<div class="gp-card"><div class="gp-h">Landing page</div><div class="gp-sub"><b>' + esc(p.channelName) + '</b><br>ID: ' + esc(p.landingPageId) + '</div><div class="gp-url"><span style="flex:1">' + esc(p.link) + '</span></div>' +
-          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" id="o-copy" style="flex:1">Copy link</button><button type="button" class="gp-btn sm green" id="o-prev" style="flex:1">Preview</button><button type="button" class="gp-btn sm ghost" id="o-open" style="flex:1">Manage</button></div></div>';
+        h += '<div class="gp-card"><div class="gp-h">LANDING PAGE</div><div class="gp-sub"><b>' + esc(p.channelName) + '</b><br>ID: ' + esc(p.landingPageId) + '</div><div class="gp-url"><span style="flex:1">' + esc(p.link) + '</span></div>' +
+          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" id="o-copy" style="flex:1">COPY LINK</button><button type="button" class="gp-btn sm green" id="o-prev" style="flex:1">PREVIEW</button><button type="button" class="gp-btn sm ghost" id="o-open" style="flex:1">MANAGE</button></div></div>';
         h += analyticsHtml(d.analytics);
       } else if (o.landingPageId) h += '<div class="gp-card"><div class="gp-sub" style="margin:0">The landing page of this order was deleted. Its analytics are gone with it.</div></div>';
       body.innerHTML = h;
@@ -645,21 +663,21 @@
     ['join_requests', 'Join requests'], ['capi_success', 'CAPI sent'], ['capi_failed', 'CAPI failed'], ['blocked', 'Blocked clicks']];
 
   function renderDetail(id) {
-    titleEl.textContent = 'Analytics';
+    titleEl.textContent = 'ANALYTICS';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     api('/api/projects/' + id).then(function (d) {
       var p = d.project, s = d.stats, t = s.totals;
-      titleEl.textContent = String(p.displayName);
+      titleEl.textContent = String(p.displayName).toUpperCase();
       var h = '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">' + avatar(p, 48) + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.displayName) + '</b><div class="gp-sub" style="margin:2px 0 0">Channel: ' + esc(p.channelName) + '<br>' + esc(tplName(p.templateKey)) + ' &middot; bot @' + esc(p.botUsername) + (p.channelUrl ? '<br>' + esc(p.channelUrl) : '') + '</div></div><span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div></div>';
 
 
-      h += '<div class="gp-card"><div class="gp-h">Your link</div><div class="gp-sub">ID: <b>' + esc(p.landingPageId) + '</b> &middot; Created ' + esc(fmtDate(p.createdAt)) + '<br>One link for everything: paste it in your Meta ad or share it anywhere. Campaign details are filled in by Meta and tracked automatically.</div><div class="gp-url" id="d-track"><span style="flex:1">' + esc(p.link) + '</span></div>' +
-        '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" id="d-copy" style="flex:1">Copy link</button>' + (canShare() ? '<button type="button" class="gp-btn sm ghost" id="d-share" style="flex:1">Share</button>' : '') + '<button type="button" class="gp-btn sm green" id="d-open" style="flex:1">Preview</button></div>' +
+      h += '<div class="gp-card"><div class="gp-h">YOUR LINK</div><div class="gp-sub">ID: <b>' + esc(p.landingPageId) + '</b> &middot; Created ' + esc(fmtDate(p.createdAt)) + '<br>One link for everything: paste it in your Meta ad or share it anywhere. Campaign details are filled in by Meta and tracked automatically.</div><div class="gp-url" id="d-track"><span style="flex:1">' + esc(p.link) + '</span></div>' +
+        '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" id="d-copy" style="flex:1">COPY LINK</button>' + (canShare() ? '<button type="button" class="gp-btn sm ghost" id="d-share" style="flex:1">SHARE</button>' : '') + '<button type="button" class="gp-btn sm green" id="d-open" style="flex:1">PREVIEW</button></div>' +
         '</div>';
 
 
       if (d.analytics) h += analyticsHtml(d.analytics);
-      h += '<div class="gp-card"><div class="gp-h">BOT &amp; CHANNEL CONNECTION</div><div class="gp-sub" style="margin:0 0 8px">Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b> &middot; Webhook: <b>' + (p.webhookConnected ? 'connected' : 'not connected') + '</b></div><div id="d-conn"></div><button type="button" class="gp-btn sm ghost" id="d-check">Check connection</button></div>';
+      h += '<div class="gp-card"><div class="gp-h">BOT &amp; CHANNEL CONNECTION</div><div class="gp-sub" style="margin:0 0 8px">Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b> &middot; Webhook: <b>' + (p.webhookConnected ? 'connected' : 'not connected') + '</b></div><div id="d-conn"></div><button type="button" class="gp-btn sm ghost" id="d-check">CHECK CONNECTION</button></div>';
 
       h += '<div class="gp-card"><div class="gp-h">RECENT META (CAPI) RESULTS</div>';
       if (!s.recentCapi.length) h += '<div class="gp-sub" style="margin:0">Nothing sent yet.</div>';
@@ -669,7 +687,7 @@
       h += '</div>';
 
 
-      h += '<div class="gp-row"><button type="button" class="gp-btn ghost" id="d-edit" style="flex:1">Edit</button><button type="button" class="gp-btn ghost" id="d-pause" style="flex:1">' + (p.status === 'active' ? 'Pause' : 'Resume') + '</button><button type="button" class="gp-btn red" id="d-del" style="flex:1">DELETE</button></div>';
+      h += '<div class="gp-row"><button type="button" class="gp-btn ghost" id="d-edit" style="flex:1">EDIT</button><button type="button" class="gp-btn ghost" id="d-pause" style="flex:1">' + (p.status === 'active' ? 'PAUSE' : 'RESUME') + '</button><button type="button" class="gp-btn red" id="d-del" style="flex:1">DELETE</button></div>';
       body.innerHTML = h;
 
       $('d-check').addEventListener('click', function () { checkConn(p); });
@@ -720,8 +738,8 @@
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
     Promise.all([loadCfg(), loadTemplates()]).then(function () {
       if (cfg && cfg.encryptionReady === false) {
-        titleEl.textContent = 'Not ready';
-        body.innerHTML = '<div class="gp-card"><div class="gp-h">Setup needed</div><div class="gp-sub">Project tokens cannot be stored yet. The server owner must add <b>TOKEN_ENCRYPTION_KEY</b> in Railway &gt; Variables.</div></div>';
+        titleEl.textContent = 'NOT READY';
+        body.innerHTML = '<div class="gp-card"><div class="gp-h">SETUP NEEDED</div><div class="gp-sub">Project tokens cannot be stored yet. The server owner must add <b>TOKEN_ENCRYPTION_KEY</b> in Railway &gt; Variables.</div></div>';
         stack = [{ screen: 'none', args: {} }];
         return;
       }
@@ -742,7 +760,7 @@
     var head = document.querySelector('#landing .lp-head');
     if (!head || head.querySelector('.gp-hero-btn') || document.getElementById('openServices')) return;
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'gp-hero-btn'; b.textContent = 'Your services';
+    b.type = 'button'; b.className = 'gp-hero-btn'; b.textContent = 'YOUR SERVICES';
     b.addEventListener('click', openList);
     head.appendChild(b);
   }
@@ -772,7 +790,7 @@
     c.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openList(); }, true);
     item.parentNode.insertBefore(c, item.nextSibling);
   }
-  // injectNav() (5th bottom tab) is intentionally NOT called: the host nav is a fixed 4-column grid and a 5th item would wrap and break it.
+  // injectNav() (5th bottom tab) intentionally NOT called: host nav is a fixed 4-column grid.
   function injectAll() { try { injectEntry(); } catch (e) { /* never break the host page */ } }
   var injT = 0;
   function scheduleInject() { if (injT) return; injT = setTimeout(function () { injT = 0; injectAll(); }, 400); }

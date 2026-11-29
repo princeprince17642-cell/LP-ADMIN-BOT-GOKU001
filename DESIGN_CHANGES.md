@@ -1,38 +1,17 @@
-# Design & UX pass — what actually changed
+# Design pass v2 — glow / glass style (matches your reference screenshots)
 
-**Scope rule followed:** presentation only. No route, API, database, tracking, Telegram or Meta code was touched.
-Verified byte-identical to before: `server.js`, `integrations.js`, `secure.js`, `landing.html`, `projects.js`, `project-schema.js`, `landing-page.js`, `landing-templates.js`.
-Files changed: `index.html` (stylesheet replaced + label text), `projects-ui.js` (stylesheet replaced + label text + 3 inline colours).
+**What went wrong before:** the first pass flattened everything and renamed labels. That is reverted: all original labels/buttons are back exactly as they were (`index.html` and `projects-ui.js` start from your originals; the only functional edit is the YOUR SERVICES · YOUR LANDING PAGES entry button and no 5th nav tab).
 
-**Public landing pages (the 4 templates people see from Meta ads) were deliberately NOT restyled** — they are the live ad destinations and must keep the designs you approved.
+**What this pass does (look & motion only — no layout/behaviour/label changes):** a polish layer appended to each stylesheet.
+- **Glass cards** everywhere (home, landing, orders, account, overlay): soft gradient glass surface, 1px violet border, inner highlight, deeper shadows; consistent 20px radius.
+- **Violet→blue gradient buttons with glow** (gold kept for Buy now / Deposit / New landing page), glowing selected states, glowing focus rings on inputs.
+- **Richer background:** layered violet/blue radial glows; frosted header and floating glass nav with a spring-animated glowing active pill.
+- **Smoothness:** one easing curve, 220–280ms transitions on every interactive element, hover lift (pointer devices only), press feedback, screen enter animation, gentle staggered list reveal, reduced-motion respected.
+- **Analytics bars / progress** now glow; big numbers get a soft gradient.
+- **Responsive:** tablet = 2-column cards / wider grids; desktop ≥1100px = glass sidebar nav + centred content; overlay template grid 2→4 columns with thumbnails centred; narrow cards stack Preview/Buy Now so labels never wrap.
+- Fixed `.gp-btn` invalid `font:` shorthand (browsers ignored it).
 
-## Design system (replaces ~390 lines of ad-hoc CSS in index.html and ~85 lines in projects-ui.js)
-| Area | Before | After |
-|---|---|---|
-| Colour | 5+ accent colours, blue/violet/pink/yellow/green gradients per component | One accent (blue) + semantic green/amber/red/violet for status only; neutral dark surfaces |
-| Effects | Neon glows, text-shadows, gradient text, conic avatar ring, radial blobs | Flat surfaces, 1px borders, one soft shadow for popups only |
-| Radius | 12–26px mixed | 8 / 12 / 16px scale (pills only for chips) |
-| Type | 800/900 weights, heavy letter-spaced ALL CAPS on buttons & labels | 500/600/700, sentence case labels, tabular numerals for money & counts |
-| Buttons | Gold, indigo, green, pink gradients side by side | Primary (accent), secondary, ghost, danger — consistent heights (44/48px; 36–40px small) |
-| Stats | Rainbow-coloured values | Neutral values, accent only where meaningful |
-| Icons tiles | Gradient squares in 6 colours | One neutral tile style |
-| Nav (mobile) | Floating glowing pill | Docked bar, thin active indicator, safe-area aware |
-| Nav (desktop ≥1100px) | Phone column only | Left sidebar + centred 860px content |
-| Tablet (≥768px) | Stretched phone layout | 2-column featured cards, 3-column stats, 4-up template grid in overlay |
-| States | Glow on hover/active | Hover (pointer devices only), focus-visible ring, `:active` press, disabled |
-| Motion | 350ms slide + bounce | 220ms fade/4px rise, reduced-motion respected |
-| Contrast | Several dim greys | Body/secondary/muted text all ≥ AA; white-on-accent 5.3:1 |
+**Not touched:** public landing-page templates (live ad destinations), all backend/tracking code except the new /start feature (see BOT_START_MESSAGE.md).
 
-Also: removed the wave emoji and the fake traffic-light dots from the preview frame; template thumbnails in the overlay now centre correctly at any width (previously left-aligned, leaving empty space on wide screens); stacked the Preview / Buy now buttons on narrow template cards so labels no longer wrap; `.gp-btn` used an invalid `font:` shorthand (silently ignored) — fixed.
-
-## Screens covered
-Home, Landing Page (gallery, live preview, selected-design bar), full-screen preview, Orders (list, filters, detail, timeline, admin actions), Account (profile, balance, deposit, deposit history, transactions, gift code, customer care, statistics, admin panels, Beginner guide / Refund policy / About), Your Services, Your Landing Pages, Choose a design, Create/Edit form, Template preview, Page analytics, Orders (overlay), toasts, empty/loading/error states.
-*Referrals, Logs and Integrations screens do not exist in this codebase* (integration settings live inside the create/edit form and page analytics, both restyled).
-
-## Verification (all run on this build)
-- `node tests/run.js` — 41/41 (mocked Telegram/Meta, in-memory store)
-- `tests/browser/e2e.py` — 67/67 (Chromium, mocked backend) — 1 assertion made case-insensitive because labels are no longer ALL CAPS
-- `tests/browser/real-index-e2e.py` — 18/18 on the real index.html
-- `tests/browser/layout-audit.py` — 12 screens × 6 viewports (320, 360, 390, 768, 1024, 1366): no horizontal overflow, no JS errors
-- Before/after screenshots: `evidence/design/` (mobile, tablet, desktop)
-NOT verified: real device rendering inside the Telegram app (webview font and safe-area differences), real PostgreSQL/Telegram/Meta (unchanged by this pass).
+**Verification run on this build:** unit 49/49 (incl. 8 new /start tests) · browser e2e 67/67 · real index.html 18/18 · layout audit 12 screens × 6 widths (320–1366px) no overflow/JS errors. Screenshots: `evidence/design/` (before = your original, after = this build, plus your two reference images).
+Not verified: rendering inside the real Telegram app on phones; live Telegram/Meta/PostgreSQL.

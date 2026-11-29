@@ -40,3 +40,10 @@ Run: `PORT=4010 node tests/browser/server.js &` then `python3 tests/browser/e2e.
 - New helpers: tests/browser/shots.py (screenshots), layout-audit.py, restart-server.py.
 - Not verified: rendering inside the real Telegram webview on devices.
 - Still open from before: real PostgreSQL staging run (scripts/staging-verify.js), live Telegram/Meta tests, soft-delete decision.
+
+---
+## Design v2 + /start feature
+- Reverted flat redesign; restored original labels. New glow/glass polish layer (index.html, projects-ui.js). See DESIGN_CHANGES.md.
+- New: start-message.js + server.js wiring (admin-only /set, /reset; webhook secret_token; table bot_settings). See BOT_START_MESSAGE.md.
+- Tests: unit 49/49, e2e 67/67, real-index 18/18, layout audit PASS. server.js itself cannot be executed here (express/pg not installed) — syntax-checked; logic covered through start-message.js tests.
+- Needs live check after staging deploy: /start default, /set, /reset with account 8343576029.
