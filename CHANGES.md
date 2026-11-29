@@ -35,3 +35,7 @@ Done: owner check on every new route (404 for others), logo magic-byte validatio
 # Merge notes (this build)
 Merged onto the real repo (`index.html`, `secure.js`, `landing.html` present). See PROGRESS.md. Changes beyond v4: index.html "YOUR SERVICES · YOUR LANDING PAGES" button;
 projects-ui.js no longer adds a 5th nav tab; `scripts/staging-verify.js` + `npm run staging:verify`.
+
+---
+# Design & UX pass
+See DESIGN_CHANGES.md. Presentation only (index.html, projects-ui.js); no backend changes.

@@ -24,3 +24,19 @@
 5. Security items from v4 notes: no CSRF token (Telegram initData header auth), logos not re-encoded.
 ## Exact next step
 Create a staging Railway service + a pg_dump copy DB, set TOKEN_ENCRYPTION_KEY etc., run `npm run staging:verify`, then the browser suite. Do NOT deploy to production.
+
+---
+## Test run (this session) — merged build, Chromium available at /opt/pw-browsers
+- `node tests/run.js`: 41/41 PASS (unit + mocked Telegram/Meta + in-memory store). Includes webhook -> DB-first -> single Subscribe, dedup, retry, ownership, bot/channel conflicts.
+- `tests/browser/e2e.py` (stub host page, mocked DB/Telegram/Meta): 67/67 PASS. (Needed `tests/browser/big.png`, a >1 MB fixture missing from the update ZIP; generated and added.)
+- `tests/browser/real-index-e2e.py` (NEW, loads the REAL merged index.html, mocked backend): 18/18 PASS — 4-tab nav intact on one row, no 5th tab, YOUR SERVICES button -> Your Landing Pages -> 4 cards, Buy Now keeps design, no Image URL field, Orders/Account/Home still open, no JS errors.
+- Still NOT tested: real PostgreSQL, live Telegram webhook, live Meta (Test Events), Railway staging, real Telegram WebApp initData auth.
+Run: `PORT=4010 node tests/browser/server.js &` then `python3 tests/browser/e2e.py` and `python3 tests/browser/real-index-e2e.py`.
+
+---
+## Session — design & UX pass (see DESIGN_CHANGES.md)
+- Presentation-only: index.html + projects-ui.js. Backend/tracking/public landing pages untouched (cmp-verified).
+- Tests after the pass: unit 41/41; browser e2e 67/67; real-index 18/18; layout audit 12 screens x 6 widths PASS.
+- New helpers: tests/browser/shots.py (screenshots), layout-audit.py, restart-server.py.
+- Not verified: rendering inside the real Telegram webview on devices.
+- Still open from before: real PostgreSQL staging run (scripts/staging-verify.js), live Telegram/Meta tests, soft-delete decision.
