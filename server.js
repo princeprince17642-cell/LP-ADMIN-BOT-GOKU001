@@ -6,6 +6,10 @@ const { Pool } = require('pg');
 const { LANDING_TEMPLATES, findTemplate, renderLandingTemplate } = require('./landing-templates');
 const projectsModule = require('./projects');
 const startMessage = require('./start-message');
+const payCore = require('./payments-core');
+const { createPaymentsService } = require('./payments-service');
+const { migrate: migratePayments, createPgRepo } = require('./payments-repo-pg');
+const { registerPaymentRoutes } = require('./payments-routes');
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -484,9 +488,8 @@ app.get('/api/me', requireTelegramAuth, (req, res) => {
 
 // Public app settings (support link is configurable from Railway Variables).
 app.get('/api/config', requireTelegramAuth, (req, res) => {
-    const raw = String(process.env.SUPPORT_URL || '').trim();
-    const supportUrl = /^https:\/\/\S+$/i.test(raw) ? raw : '';
-    res.json({ ok: true, supportUrl });
+    // Customer support link is fixed (required by the payment project spec).
+    res.json({ ok: true, supportUrl: payCore.SUPPORT_URL });
 });
 
 // Logged-in user's wallet. Balance and record counts always come from the database.
@@ -561,7 +564,7 @@ app.get('/api/deposits', requireTelegramAuth, async (req, res) => {
     try {
         const uid = req.tgUser.id;
         const list = await pool.query(
-            `SELECT id, amount, status, reference, created_at
+            `SELECT id, amount, status, reference, created_at, method
              FROM deposits WHERE telegram_id = $1
              ORDER BY created_at DESC, id DESC LIMIT 100`,
             [uid]
@@ -570,7 +573,7 @@ app.get('/api/deposits', requireTelegramAuth, async (req, res) => {
             `SELECT status, COUNT(*) AS c FROM deposits WHERE telegram_id = $1 GROUP BY status`,
             [uid]
         );
-        const counts = { completed: 0, failed: 0, pending: 0 };
+        const counts = { completed: 0, failed: 0, pending: 0, verifying: 0 };
         countRows.rows.forEach(r => {
             if (counts.hasOwnProperty(r.status)) counts[r.status] = Number(r.c);
         });
@@ -582,6 +585,7 @@ app.get('/api/deposits', requireTelegramAuth, async (req, res) => {
                 amount: Number(r.amount),
                 status: r.status,
                 reference: r.reference || '',
+                method: r.method || '',
                 createdAt: r.created_at
             }))
         });
@@ -1062,11 +1066,33 @@ const projects = projectsModule.setup(app, {
     baseUrl: 'https://' + RAILWAY_DOMAIN,
     mainBotToken: BOT_TOKEN
 });
+// ---------- Payments (manual UPI + USDT BEP20). Additive module: see PAYMENTS.md ----------
+let paymentsReady = false;
+const paymentsService = createPaymentsService({
+    repo: pool ? createPgRepo(pool) : null,
+    ensureUser: (u) => ensureUser(pool, u),
+    notify: (chatId, text) => tgCall('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true }),
+    adminId: ADMIN_TELEGRAM_ID,
+    log: (evt, detail) => console.log(JSON.stringify({ evt, detail }))
+});
+registerPaymentRoutes(app, {
+    service: paymentsService,
+    requireTelegramAuth,
+    isAdminId: (id) => !!ADMIN_TELEGRAM_ID && String(id) === ADMIN_TELEGRAM_ID,
+    isReady: () => !!pool && dbReady && paymentsReady,
+    maxProofBytes: payCore.loadConfig(process.env).proofMaxBytes,
+    log: (evt, detail) => console.log(JSON.stringify({ evt, detail }))
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, async () => {
     console.log(`Server running on port ${PORT}`);
 
     await initDatabase();
+    if (pool && dbReady) {
+        try { await migratePayments(pool, (m) => console.error(m)); paymentsReady = true; console.log('Payments ready'); }
+        catch (e) { console.error('Payments migration failed (payments disabled, rest of app unaffected):', e.message); }
+    }
     await projects.init();
     // Auto set webhook on startup
     try {

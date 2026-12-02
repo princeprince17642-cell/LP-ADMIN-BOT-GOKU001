@@ -1,0 +1,314 @@
+'use strict';
+// Payment business logic. All persistence goes through a "repo" (payments-repo-pg.js in production,
+// an in-memory twin in tests). Balance changes happen ONLY inside settleCompleted().
+const core = require('./payments-core');
+const { PayError } = core;
+
+const OPEN = ['pending', 'verifying'];
+const STATUS_FILTER = { pending: ['pending'], verifying: ['verifying'], approved: ['completed'], rejected: ['failed'] };
+const MAX_AUTO_ATTEMPTS = 180;             // ~3 hours of once-a-minute re-checks, then it waits for an admin
+const STALE_PENDING_HOURS = 24;
+
+function createPaymentsService(deps) {
+    const { repo, ensureUser } = deps;
+    const getCfg = deps.getConfig || (() => core.loadConfig(process.env));
+    const notifyRaw = deps.notify || (async () => {});
+    const adminId = String(deps.adminId || '');
+    const fetchFn = deps.fetchFn;
+    const log = deps.log || (() => {});
+    const verify = deps.verifyBep20 || core.verifyBep20;
+
+    const notify = async (chatId, text) => {          // notifications must never break a payment flow
+        try { await notifyRaw(chatId, text); } catch (e) { log('notify_failed', { chat: String(chatId) }); }
+    };
+    const inr = (v) => '\u20B9' + core.paiseToStr(Math.round(Number(v) * 100));
+
+    // ---------- views ----------
+    function userView(dep, cfg) {
+        const av = dep.auto_verification || {};
+        const view = {
+            id: String(dep.id), reference: dep.reference || '', method: dep.method || 'legacy',
+            amount: Number(dep.amount), status: dep.status,
+            expectedUsdt: dep.expected_usdt ? core.microToDisplay(core.strToMicro(dep.expected_usdt)) : null,
+            refValue: dep.ref_value || '', createdAt: dep.created_at, submittedAt: dep.submitted_at || null, verifiedAt: dep.verified_at || null,
+            rejectReason: dep.status === 'failed' ? (dep.reject_reason || '') : '',
+            confirmations: av.confirmations || 0,
+            userStatus: core.userStatus(dep, cfg)
+        };
+        if (OPEN.includes(dep.status) && cfg) {
+            const pub = core.publicConfig(cfg).methods[dep.method];
+            if (dep.method === 'upi' && pub && pub.enabled) {
+                view.instructions = { upiId: pub.upiId, payeeName: pub.payeeName, qrUrl: pub.qrUrl, amount: core.paiseToStr(Math.round(Number(dep.amount) * 100)), reference: dep.reference, link: core.upiLink(cfg, Math.round(Number(dep.amount) * 100), dep.reference) };
+            } else if (dep.method === 'usdt_bep20' && pub && pub.enabled) {
+                view.instructions = { wallet: pub.wallet, tokenContract: pub.tokenContract, network: pub.network, usdtAmount: view.expectedUsdt, reference: dep.reference, minConfirmations: pub.minConfirmations };
+            }
+        }
+        return view;
+    }
+    function adminView(dep, user, proofCount) {
+        const av = dep.auto_verification || {};
+        return {
+            id: String(dep.id), reference: dep.reference || '', telegramId: String(dep.telegram_id),
+            user: { username: (user && user.username) || '', firstName: (user && user.first_name) || '', balance: user ? Number(user.balance) : null },
+            method: dep.method || 'legacy', amount: Number(dep.amount),
+            expectedUsdt: dep.expected_usdt ? core.microToDisplay(core.strToMicro(dep.expected_usdt)) : null,
+            receivedAmount: dep.received_amount === null || dep.received_amount === undefined ? null : String(dep.received_amount),
+            refValue: dep.ref_value || '', status: dep.status,
+            displayStatus: { pending: 'Pending', verifying: 'Verifying', completed: 'Approved', failed: 'Rejected' }[dep.status] || dep.status,
+            createdAt: dep.created_at, submittedAt: dep.submitted_at || null, verifiedAt: dep.verified_at || null,
+            reviewedBy: dep.reviewed_by ? String(dep.reviewed_by) : null, reviewNote: dep.review_note || '', rejectReason: dep.reject_reason || '',
+            autoVerification: dep.method === 'usdt_bep20' ? { verdict: av.verdict || null, detail: av.detail || '', confirmations: av.confirmations || 0, receivedUsdt: av.receivedMicro ? core.microToStr(BigInt(av.receivedMicro)) : null, from: av.from || '', checkedAt: av.checkedAt || null, attempts: av.attempts || 0 } : null,
+            proofCount: proofCount || 0
+        };
+    }
+
+    // ---------- the ONLY place that credits a balance ----------
+    // Safe to call many times / concurrently: the deposit row is locked, only pending|verifying rows can pass,
+    // and the DB has a unique index on transactions(deposit_id) as a second line of defence.
+    async function settleCompleted(id, o) {
+        let out;
+        try {
+            out = await repo.tx(async (t) => {
+                const dep = await t.lockDeposit(id);
+                if (!dep) throw new PayError(404, 'Deposit not found.');
+                if (!OPEN.includes(dep.status)) return { changed: false, dep };
+                if (!dep.ref_value) throw new PayError(409, 'The user has not submitted a payment reference yet.');
+                const received = o.receivedAmount !== undefined && o.receivedAmount !== null ? o.receivedAmount : Number(dep.amount).toFixed(6);
+                const done = await t.finalizeCompleted(id, { received_amount: received, reviewed_by: o.actorId || null, review_note: o.note || '' });
+                const balance = await t.addBalance(dep.telegram_id, dep.amount);
+                await t.insertCreditTransaction({ telegram_id: dep.telegram_id, amount: dep.amount, balance_after: balance, note: 'Deposit ' + dep.reference + (dep.method === 'usdt_bep20' ? ' (USDT BEP20)' : ' (UPI)'), deposit_id: dep.id });
+                await t.insertAudit({ actor_id: o.actorId || 0, action: o.actorId ? 'deposit_approved' : 'deposit_auto_approved', deposit_id: dep.id, details: { amount: String(dep.amount), method: dep.method, ref: dep.ref_value, note: o.note || '' }, ip: o.ip || null });
+                return { changed: true, dep: done, balance };
+            });
+        } catch (e) {
+            if (e && e.code === 'ALREADY_CREDITED') return { changed: false, dep: await repo.getDeposit(id) };
+            throw e;
+        }
+        if (out.changed) await notify(out.dep.telegram_id, 'Deposit approved: ' + inr(out.dep.amount) + ' was added to your wallet. Reference: ' + out.dep.reference);
+        return out;
+    }
+
+    async function settleRejected(id, o) {
+        const out = await repo.tx(async (t) => {
+            const dep = await t.lockDeposit(id);
+            if (!dep) throw new PayError(404, 'Deposit not found.');
+            if (!OPEN.includes(dep.status)) return { changed: false, dep };
+            const done = await t.finalizeFailed(id, { reject_reason: o.reason, reviewed_by: o.actorId || null, review_note: o.note || '' });
+            await t.insertAudit({ actor_id: o.actorId || 0, action: o.actorId ? 'deposit_rejected' : 'deposit_auto_rejected', deposit_id: dep.id, details: { reason: o.reason, method: dep.method, ref: dep.ref_value || null }, ip: o.ip || null });
+            return { changed: true, dep: done };
+        });
+        if (out.changed) await notify(out.dep.telegram_id, 'Deposit rejected: ' + inr(out.dep.amount) + ' (' + out.dep.reference + '). Reason: ' + o.reason + '. Need help? Tap CONTACT SUPPORT in the app.');
+        return out;
+    }
+
+    // ---------- user flow ----------
+    async function createDeposit(tgUser, body) {
+        const cfg = getCfg();
+        const method = String(body && body.method || '');
+        if (!core.METHODS.includes(method)) throw new PayError(400, 'Please choose a payment method.');
+        if (!core.configStatus(cfg)[method].ready) throw new PayError(503, 'This payment method is not available right now. Please try another or contact support.');
+        const paise = core.parseInr(body && body.amount);
+        if (!paise) throw new PayError(400, 'Please enter a valid amount.');
+        if (paise < cfg.minInr * 100) throw new PayError(400, 'Minimum deposit is ' + inr(cfg.minInr) + '.');
+        if (paise > cfg.maxInr * 100) throw new PayError(400, 'Maximum deposit is ' + inr(cfg.maxInr) + '.');
+        await ensureUser(tgUser);
+        if ((await repo.countPending(tgUser.id)) >= cfg.maxPendingPerUser) throw new PayError(429, 'You have too many unfinished deposits. Please finish or wait for them to expire.');
+
+        for (let attempt = 0; attempt < 30; attempt++) {
+            const row = { telegram_id: tgUser.id, method, amount: core.paiseToStr(paise), reference: core.newDepositReference(), expected_usdt: null };
+            if (method === 'usdt_bep20') row.expected_usdt = core.microToStr(core.usdtMicroFor(paise, cfg.rateScaled, 1 + Math.floor(Math.random() * 99)));
+            try {
+                const dep = await repo.insertDeposit(row);
+                return userView(dep, cfg);
+            } catch (e) {
+                if (e && (e.code === 'UNIQUE_EXPECTED_AMOUNT' || e.code === 'UNIQUE_REFERENCE')) continue;   // pick another tag / reference
+                throw e;
+            }
+        }
+        throw new PayError(503, 'Could not reserve a payment amount. Please try again.');
+    }
+
+    async function ownDeposit(tgUser, id) {
+        const dep = await repo.getDeposit(id);
+        if (!dep || String(dep.telegram_id) !== String(tgUser.id)) throw new PayError(404, 'Deposit not found.');   // same answer for "not yours"
+        return dep;
+    }
+
+    async function submitReference(tgUser, id, raw) {
+        const cfg = getCfg();
+        const dep = await ownDeposit(tgUser, id);
+        if (dep.status !== 'pending' || dep.ref_value) throw new PayError(409, 'A payment reference was already submitted for this deposit.');
+        const isUsdt = dep.method === 'usdt_bep20';
+        const ref = isUsdt ? core.normalizeTxid(raw) : core.normalizeUtr(raw);
+        if (!ref) throw new PayError(400, isUsdt ? 'Enter a valid transaction hash (0x followed by 64 characters).' : 'Enter a valid UTR / transaction ID (12 to 22 letters or digits).');
+        if (dep.method === null || !core.METHODS.includes(dep.method)) throw new PayError(409, 'This deposit cannot be updated.');
+
+        let claimed;
+        try { claimed = await repo.claimReference(dep.id, tgUser.id, ref); }
+        catch (e) {
+            if (e && e.code === 'DUPLICATE_REF') {
+                await repo.insertAudit({ actor_id: tgUser.id, action: 'duplicate_reference_blocked', deposit_id: dep.id, details: { method: dep.method, ref }, ip: null }).catch(() => {});
+                throw new PayError(409, 'This ' + (isUsdt ? 'transaction hash' : 'UTR') + ' has already been used for another deposit.');
+            }
+            throw e;
+        }
+        if (!claimed) throw new PayError(409, 'This deposit can no longer be updated.');
+
+        await notify(tgUser.id, 'Deposit submitted: ' + inr(claimed.amount) + ' (' + claimed.reference + '). ' + (isUsdt ? 'We are verifying it on the blockchain.' : 'An admin will verify your UTR shortly.'));
+        if (!isUsdt && adminId) await notify(adminId, 'New UPI deposit to verify: ' + inr(claimed.amount) + ', UTR ' + ref + ', ref ' + claimed.reference + ', user ' + claimed.telegram_id + '.');
+        if (isUsdt) {
+            const r = await verifyAndAct(claimed.id, { actorId: null });
+            return userView(r.dep, cfg);
+        }
+        return userView(claimed, cfg);
+    }
+
+    async function addProof(tgUser, id, buf, mime) {
+        const cfg = getCfg();
+        const dep = await ownDeposit(tgUser, id);
+        if (!OPEN.includes(dep.status)) throw new PayError(409, 'This deposit is already closed.');
+        const v = core.validateProof(buf, mime, cfg.proofMaxBytes);
+        if (!v.ok) throw new PayError(400, v.error);
+        const sha = require('crypto').createHash('sha256').update(buf).digest('hex');
+        const count = await repo.tx(async (t) => {
+            const locked = await t.lockDeposit(dep.id);
+            if (!locked || !OPEN.includes(locked.status)) throw new PayError(409, 'This deposit is already closed.');
+            if ((await t.countProofs(dep.id)) >= 3) throw new PayError(409, 'You can upload up to 3 screenshots per deposit.');
+            await t.insertProof({ deposit_id: dep.id, telegram_id: tgUser.id, mime: v.mime, size_bytes: buf.length, sha256: sha, data: buf });
+            return (await t.countProofs(dep.id));
+        });
+        return { proofCount: count };
+    }
+
+    async function listUser(tgUser) {
+        const cfg = getCfg();
+        const rows = await repo.listUserDeposits(tgUser.id, 100);
+        return rows.map((r) => userView(r, cfg));
+    }
+    async function getUserDeposit(tgUser, id) {
+        return userView(await ownDeposit(tgUser, id), getCfg());
+    }
+
+    // ---------- BEP20 automatic verification ----------
+    async function verifyAndAct(id, o) {
+        o = o || {};
+        const cfg = getCfg();
+        let dep = await repo.getDeposit(id);
+        if (!dep) throw new PayError(404, 'Deposit not found.');
+        if (dep.method !== 'usdt_bep20' || dep.status !== 'verifying' || !dep.ref_value) return { verdict: null, changed: false, dep };
+        if (!core.configStatus(cfg).usdt_bep20.ready) return { verdict: 'error', changed: false, dep };
+
+        const res = await verify({ cfg, txid: dep.ref_value, expectedMicro: core.strToMicro(dep.expected_usdt), depositCreatedAtSec: Math.floor(new Date(dep.created_at).getTime() / 1000), fetchFn });
+        const prev = dep.auto_verification || {};
+        await repo.saveVerification(dep.id, { verdict: res.verdict, detail: res.detail || '', confirmations: res.confirmations || 0, receivedMicro: res.receivedMicro || null, from: res.from || '', checkedAt: new Date().toISOString(), attempts: (prev.attempts || 0) + 1 });
+
+        let changed = false;
+        if (res.verdict === 'ok') {
+            const s = await settleCompleted(dep.id, { actorId: o.actorId || null, receivedAmount: core.microToStr(BigInt(res.receivedMicro)), note: o.actorId ? 'Approved by admin after on-chain verification' : 'Verified on-chain', ip: o.ip });
+            changed = s.changed;
+        } else if (core.AUTO_REJECT[res.verdict]) {
+            const s = await settleRejected(dep.id, { actorId: null, reason: core.AUTO_REJECT[res.verdict], note: res.detail || '' });
+            changed = s.changed;
+        }
+        dep = await repo.getDeposit(dep.id);
+        return { verdict: res.verdict, detail: res.detail, changed, dep };
+    }
+
+    async function recheck(tgUser, id) {
+        const dep = await ownDeposit(tgUser, id);
+        const r = await verifyAndAct(dep.id, {});
+        return userView(r.dep, getCfg());
+    }
+
+    // ---------- admin ----------
+    async function adminList(q) {
+        const status = String(q.status || '').toLowerCase();
+        const statuses = STATUS_FILTER[status] || null;
+        const limit = Math.min(Math.max(parseInt(q.limit, 10) || 30, 1), 100);
+        const offset = Math.max(parseInt(q.offset, 10) || 0, 0);
+        const search = String(q.q || '').trim().slice(0, 100);
+        const { rows, total } = await repo.adminList({ statuses, search, limit, offset });
+        return { total, deposits: rows.map((r) => adminView(r.dep, r.user, r.proof_count)) };
+    }
+    async function adminDetail(id) {
+        const dep = await repo.getDeposit(id);
+        if (!dep) throw new PayError(404, 'Deposit not found.');
+        const [user, proofs, audit] = await Promise.all([repo.getUser(dep.telegram_id), repo.listProofs(dep.id), repo.listAudit(dep.id)]);
+        const reuse = [];
+        for (const p of proofs) reuse.push(await repo.countProofReuse(p.sha256, dep.id));
+        return {
+            deposit: adminView(dep, user, proofs.length),
+            proofs: proofs.map((p, i) => ({ id: String(p.id), mime: p.mime, size: p.size_bytes, createdAt: p.created_at, sameImageUsedOnOtherDeposits: reuse[i] })),
+            audit: audit.map((a) => ({ action: a.action, actorId: String(a.actor_id), details: a.details, createdAt: a.created_at }))
+        };
+    }
+    async function adminProof(id, proofId) {
+        const p = await repo.getProof(id, proofId);
+        if (!p) throw new PayError(404, 'File not found.');
+        return p;
+    }
+    async function adminApprove(actorId, id, body, ip) {
+        const dep = await repo.getDeposit(id);
+        if (!dep) throw new PayError(404, 'Deposit not found.');
+        if (dep.status === 'completed') throw new PayError(409, 'This deposit was already approved.');
+        if (dep.status === 'failed') throw new PayError(409, 'This deposit was already rejected.');
+        if (dep.status !== 'verifying' || !dep.ref_value) throw new PayError(409, 'The user has not submitted a payment reference yet.');
+        if (!core.METHODS.includes(dep.method)) throw new PayError(409, 'This deposit cannot be approved here.');
+
+        if (dep.method === 'usdt_bep20') {
+            const r = await verifyAndAct(dep.id, { actorId, ip });
+            if (r.dep.status === 'completed') return { deposit: adminView(r.dep, null, 0), changed: r.changed };
+            if (r.dep.status === 'failed') throw new PayError(409, 'Verification failed: ' + (r.dep.reject_reason || 'rejected') + '. The deposit was rejected automatically.');
+            throw new PayError(409, 'Cannot approve yet: ' + (r.detail || r.verdict || 'verification is not complete') + '.');
+        }
+        // UPI (manual): admin confirms the UTR in the bank statement. A different amount is never credited.
+        let received = null;
+        if (body && body.receivedAmount !== undefined && body.receivedAmount !== '') {
+            const p = core.parseInr(body.receivedAmount);
+            if (p === null || p !== Math.round(Number(dep.amount) * 100)) throw new PayError(400, 'Received amount does not match the requested amount. Reject this deposit and ask the user to pay the exact amount.');
+            received = Number(dep.amount).toFixed(6);
+        }
+        const note = String((body && body.note) || '').slice(0, 300);
+        const s = await settleCompleted(dep.id, { actorId, receivedAmount: received, note, ip });
+        return { deposit: adminView(s.dep, null, 0), changed: s.changed };
+    }
+    async function adminReject(actorId, id, body, ip) {
+        const reason = String((body && body.reason) || '').trim();
+        if (reason.length < 3 || reason.length > 300) throw new PayError(400, 'Please enter a rejection reason (3 to 300 characters).');
+        const dep = await repo.getDeposit(id);
+        if (!dep) throw new PayError(404, 'Deposit not found.');
+        if (dep.status === 'completed') throw new PayError(409, 'An approved deposit cannot be rejected.');
+        if (dep.status === 'failed') throw new PayError(409, 'This deposit was already rejected.');
+        const s = await settleRejected(dep.id, { actorId, reason, note: String((body && body.note) || '').slice(0, 300), ip });
+        return { deposit: adminView(s.dep, null, 0), changed: s.changed };
+    }
+    async function adminReverify(actorId, id, ip) {
+        const dep = await repo.getDeposit(id);
+        if (!dep) throw new PayError(404, 'Deposit not found.');
+        if (dep.method !== 'usdt_bep20' || dep.status !== 'verifying') throw new PayError(409, 'Only USDT deposits under verification can be re-checked.');
+        await repo.insertAudit({ actor_id: actorId, action: 'deposit_reverify', deposit_id: dep.id, details: {}, ip: ip || null });
+        const r = await verifyAndAct(dep.id, { actorId: null });
+        return { verdict: r.verdict, detail: r.detail || '', deposit: adminView(r.dep, null, 0) };
+    }
+    async function logUnauthorized(actorId, path, ip) {
+        try { await repo.insertAudit({ actor_id: actorId || 0, action: 'unauthorized_attempt', deposit_id: null, details: { path: String(path).slice(0, 200) }, ip: ip || null }); } catch (e) { /* best effort */ }
+    }
+    function configWarnings() {
+        const st = core.configStatus(getCfg());
+        return { upi: st.upi, usdt_bep20: st.usdt_bep20, warnings: st.warnings, gateway: 'manual (no UPI gateway integrated)' };
+    }
+
+    // ---------- background job: re-check BEP20 deposits that are waiting, expire stale unpaid ones ----------
+    async function tick() {
+        let checked = 0;
+        const rows = await repo.listVerifyingBep20(25, MAX_AUTO_ATTEMPTS);
+        for (const d of rows) { try { await verifyAndAct(d.id, {}); checked++; } catch (e) { log('worker_error', { id: String(d.id) }); } }
+        const stale = await repo.expireStale(STALE_PENDING_HOURS);
+        return { checked, expired: stale };
+    }
+
+    return { createDeposit, submitReference, addProof, listUser, getUserDeposit, recheck, verifyAndAct, settleCompleted, settleRejected,
+        adminList, adminDetail, adminProof, adminApprove, adminReject, adminReverify, logUnauthorized, configWarnings, tick, publicConfig: () => core.publicConfig(getCfg()) };
+}
+
+module.exports = { createPaymentsService, OPEN };

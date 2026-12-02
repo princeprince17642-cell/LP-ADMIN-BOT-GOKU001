@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node tests/run.js",
+    "test:e2e": "python3 tests/e2e-deposit.py",
     "staging:verify": "node scripts/staging-verify.js"
   },
   "dependencies": {
