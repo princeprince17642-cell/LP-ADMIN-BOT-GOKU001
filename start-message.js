@@ -8,6 +8,7 @@
 //   (c) the request carries Telegram's webhook secret header (set via setWebhook secret_token) - a forged POST to the webhook URL cannot change anything.
 const crypto = require('crypto');
 const SETTING_KEY = 'start_message';
+const MENU_KEY = 'menu_button';
 
 function webhookSecret(botToken, override) {
     if (override && /^[A-Za-z0-9_-]{16,256}$/.test(override)) return override;
@@ -76,11 +77,27 @@ function parseButtons(src) {
     if (count > 24) errors.push('too many buttons (max 24)');
     return { rows: rows.slice(0, 12), rest, errors };
 }
+// Buttons that are already attached to the message the admin replies to (e.g. a message forwarded from another bot/channel).
+// Only link and Mini App buttons are kept: callback buttons only work inside the bot that created them, so they would be dead here.
+function extractMarkup(markup) {
+    const rows = []; let kept = 0, skipped = 0;
+    const src = markup && Array.isArray(markup.inline_keyboard) ? markup.inline_keyboard : [];
+    for (const r of src) {
+        const row = [];
+        for (const b of r) {
+            if (b && b.text && b.url) { row.push({ text: String(b.text), url: b.url }); kept++; }
+            else if (b && b.text && b.web_app && b.web_app.url) { row.push({ text: String(b.text), webapp: b.web_app.url }); kept++; }
+            else skipped++;
+        }
+        if (row.length) rows.push(row);
+    }
+    return { rows, kept, skipped };
+}
 function buildMarkup(buttons, webAppUrl) {
     if (!Array.isArray(buttons) || !buttons.length) return undefined;
     const kb = buttons.map(row => row.map(b => b.dashboard
         ? { text: b.text, web_app: { url: webAppUrl } }
-        : { text: b.text, url: b.url }));
+        : (b.webapp ? { text: b.text, web_app: { url: b.webapp } } : { text: b.text, url: b.url })));
     return { inline_keyboard: kb };
 }
 function dashboardKeyboard(webAppUrl) {
@@ -154,6 +171,30 @@ function createHandler(deps) {
             await tg('sendMessage', { chat_id: chatId, text: buttons.length ? '✅ Buttons saved (preview above).' : '✅ Buttons removed - /start now sends only your message.' });
             return buttons.length ? 'buttons-saved' : 'buttons-cleared';
         }
+        if (cmd.name === 'nomenu') {
+            const r = await tg('setChatMenuButton', { menu_button: { type: 'default' } });
+            if (!(r && r.ok)) { await fail(chatId, r); return 'menu-rejected'; }
+            await delSetting(MENU_KEY);
+            await tg('sendMessage', { chat_id: chatId, text: '✅ Menu button (next to the message bar) reset to default.' });
+            return 'menu-cleared';
+        }
+        if (cmd.name === 'menu') {
+            const i = cmd.arg.lastIndexOf('|');
+            let label = (i === -1 ? '' : cmd.arg.slice(0, i)).trim();
+            const target = normalizeUrl(i === -1 ? '' : cmd.arg.slice(i + 1));
+            const url = target && (target.dashboard ? webAppUrl : target.url);
+            if (!label || !url || !/^https:\/\//i.test(url)) {
+                await tg('sendMessage', { chat_id: chatId, text: 'Menu button = the button next to the message bar.\\nUse:\\n/menu Open Store | https://your-store-link.com\\n/menu Open Store | dashboard   (opens your dashboard)\\n\\nThe link must be https:// and opens inside Telegram as a Mini App/web page (t.me links do not work here).\\n/nomenu - back to default' });
+                return 'menu-help';
+            }
+            label = label.startsWith('~') ? label.slice(1).trim() : boldText(label.replace(/^\*\*(.+)\*\*$/, '$1'));
+            label = Array.from(label).slice(0, 32).join('');
+            const r = await tg('setChatMenuButton', { menu_button: { type: 'web_app', text: label, web_app: { url } } });
+            if (!(r && r.ok)) { await fail(chatId, r); return 'menu-rejected'; }
+            await setSetting(MENU_KEY, { text: label, url, savedAt: new Date().toISOString() });
+            await tg('sendMessage', { chat_id: chatId, text: '✅ Menu button set to "' + label + '" for all users. (Users may need to reopen the chat to see it.)' });
+            return 'menu-saved';
+        }
         // /set  (reply to a message, or "/set text...", optionally followed by button lines)
         const replied = m.reply_to_message;
         if (replied && replied.message_id) {
@@ -163,11 +204,18 @@ function createHandler(deps) {
                 await tg('sendMessage', { chat_id: chatId, text: '❌ Could not read: ' + bad.join(' / ') + '\n\n' + FORMAT_HELP });
                 return 'set-invalid';
             }
-            const cfg = { kind: 'copy', chatId: replied.chat ? replied.chat.id : chatId, messageId: replied.message_id, buttons: p.rows, savedAt: new Date().toISOString() };
+            const cap = extractMarkup(replied.reply_markup);
+            const buttons = p.rows.length ? p.rows : cap.rows;     // lines typed after /set win; otherwise the message's own buttons are copied automatically
+            const cfg = { kind: 'copy', chatId: replied.chat ? replied.chat.id : chatId, messageId: replied.message_id, buttons, savedAt: new Date().toISOString() };
             const r = await sendCustom(chatId, cfg);
             if (!(r && r.ok)) { await fail(chatId, r); return 'set-rejected'; }
             await setSetting(SETTING_KEY, cfg);
-            await tg('sendMessage', { chat_id: chatId, text: '✅ Saved. This message (preview above) is now your /start reply' + (p.rows.length ? ' with your buttons.' : ' with no buttons. Add some with /buttons.') });
+            let note = '✅ Saved. This message (preview above) is now your /start reply';
+            if (p.rows.length) note += ' with the buttons you typed.';
+            else if (cap.kept) note += ' with its ' + cap.kept + ' button(s) copied automatically.';
+            else note += ' with no buttons (the message had none). Add some with /buttons.';
+            if (!p.rows.length && cap.skipped) note += '\n⚠️ ' + cap.skipped + ' button(s) were skipped: they only work inside the bot that made them. Re-add them with /buttons.';
+            await tg('sendMessage', { chat_id: chatId, text: note });
             return 'set-saved';
         }
         if (cmd.arg) {
@@ -185,7 +233,7 @@ function createHandler(deps) {
             await tg('sendMessage', { chat_id: chatId, text: '✅ Saved (preview above).' });
             return 'set-saved-text';
         }
-        await tg('sendMessage', { chat_id: chatId, text: 'To change the /start message:\n1) send me the message you want (text, photo, video, formatting all work)\n2) reply to that message with /set  - add your buttons on the lines after /set\n\n' + FORMAT_HELP + '\n\n/buttons <lines> - change only the buttons\n/nobuttons - remove buttons\n/reset - back to the default welcome' });
+        await tg('sendMessage', { chat_id: chatId, text: 'To change the /start message:\n1) send me the message you want (text, photo, video, formatting all work)\n2) reply to that message with /set  - add your buttons on the lines after /set\n\n' + FORMAT_HELP + '\n\nButtons already on your message (e.g. forwarded from another bot) are copied automatically.\n/menu Open Store | https://link - button next to the message bar (/nomenu removes it)\n/buttons <lines> - change only the buttons\n/nobuttons - remove buttons\n/reset - back to the default welcome' });
         return 'set-help';
     }
 
@@ -195,7 +243,7 @@ function createHandler(deps) {
         const cmd = parseCommand(m.text || m.caption || '');
         if (!cmd) return 'ignored';
         if (cmd.name === 'start') return onStart(m.chat.id);
-        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons') {
+        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons' || cmd.name === 'menu' || cmd.name === 'nomenu') {
             const isAdmin = adminId && String(m.from.id) === adminId && m.chat.type === 'private';
             if (!isAdmin) return 'ignored';                              // non-admins get no reaction at all
             if (!(ctx && ctx.secretOk)) { log('admin_command_rejected_no_secret', cmd.name); return 'rejected-no-secret'; }
@@ -205,4 +253,4 @@ function createHandler(deps) {
     };
 }
 
-module.exports = { parseButtons, buildMarkup, boldText, SETTING_KEY, webhookSecret, secretMatches, parseCommand, defaultPayload, dashboardKeyboard, createHandler };
+module.exports = { extractMarkup, parseButtons, buildMarkup, boldText, SETTING_KEY, webhookSecret, secretMatches, parseCommand, defaultPayload, dashboardKeyboard, createHandler };

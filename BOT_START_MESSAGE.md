@@ -25,3 +25,7 @@ Channel | t.me/mychannel && Support | @mysupport
 
 The bot shows a preview before saving; if Telegram rejects something nothing is saved.
 Security is unchanged: only the admin id, only in a private chat, only with Telegram's secret header.
+
+## Automatic buttons + menu button (update)
+- If the message you reply to with `/set` already has buttons (for example you forwarded it from another bot or channel), those **link / Mini App buttons are copied automatically** - no extra typing. Callback buttons are skipped (they only work in the bot that made them). Buttons typed after `/set` override the copied ones.
+- **Menu button** (the button next to the message bar): `/menu Open Store | https://your-link.com` (or `| dashboard`). Link must be https. `/nomenu` resets it.
