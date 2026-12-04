@@ -2,25 +2,16 @@
 
 No UPI gateway is integrated (manual verification only). TRC20 is not offered.
 
-## Environment variables (Railway)
-| Variable | Needed for | Notes |
-|---|---|---|
-| `UPI_ID` | UPI | e.g. `name@bank`. Without it UPI is disabled and the admin sees a warning |
-| `UPI_PAY_WINDOW_MIN` / `BEP20_PAY_WINDOW_MIN` | optional | payment timers, defaults 10 / 30 minutes |
-| `UPI_GATEWAY_WEBHOOK_SECRET` | future | enables the signed-webhook receiver (see README 7b) |
-| `UPI_PAYEE_NAME` | UPI (optional) | shown in the UPI app |
-| `USDT_BEP20_WALLET_ADDRESS` | USDT | your receiving wallet (`0x` + 40 hex) |
-| `USDT_BEP20_TOKEN_CONTRACT` | USDT | official USDT BEP20 contract; **you must supply and double-check it** |
-| `BLOCKCHAIN_EXPLORER_API_KEY` | USDT | Etherscan API V2 key (works for BNB Smart Chain, chainid 56) |
-| `USDT_INR_RATE` | USDT | INR per 1 USDT, e.g. `90`. You set it; nothing is guessed |
-| `BEP20_MIN_CONFIRMATIONS` | optional | default 15 |
-| `USDT_BEP20_DECIMALS` | optional | default 18 |
-| `USDT_AMOUNT_TOLERANCE` | optional | default 0 (exact match) |
-| `DEPOSIT_MIN_INR` / `DEPOSIT_MAX_INR` | optional | defaults 10 / 100000 |
-| `PAYMENT_PROOF_MAX_BYTES` | optional | default 3 MB (max 5 MB) |
-| `BLOCKCHAIN_EXPLORER_API_URL` | optional | default `https://api.etherscan.io/v2/api` |
+## Built-in details (no Railway variables needed)
+UPI QR image `assets/upi-qr.png` (UPI ID `ashadevi82928@nyes`, payee Asha Devi), USDT BEP20 wallet `0x427512D7174cb199c29fcFffC5AaeD3d5012aEdd`,
+1 USDT = Rs 100, deposits Rs 1,100 to Rs 5,000 (11 to 50 USDT). Both methods work out of the box.
+USDT is **manual approval** (admin: Account > Manage Deposits) unless `BLOCKCHAIN_EXPLORER_API_KEY` is set, then it verifies automatically.
+UPI is always manual (no gateway).
 
-`SUPPORT_URL` is no longer read: the support link is fixed to https://t.me/iamgoku007.
+## Optional environment variables (override the built-ins)
+`UPI_ID`, `UPI_PAYEE_NAME`, `UPI_QR_IMAGE_URL`, `USDT_BEP20_WALLET_ADDRESS`, `USDT_BEP20_TOKEN_CONTRACT`, `USDT_INR_RATE`,
+`PAY_MIN_INR`, `PAY_MAX_INR` (old `DEPOSIT_MIN_INR` / `DEPOSIT_MAX_INR` are ignored), `BLOCKCHAIN_EXPLORER_API_KEY`,
+`UPI_PAY_WINDOW_MIN`, `BEP20_PAY_WINDOW_MIN`, `BEP20_MIN_CONFIRMATIONS`, `USDT_BEP20_DECIMALS`, `USDT_AMOUNT_TOLERANCE`, `PAYMENT_PROOF_MAX_BYTES`, `UPI_GATEWAY_WEBHOOK_SECRET`.
 
 ## Database (additive, runs automatically on start, never deletes/rewrites data)
 New columns on `deposits` and `transactions.deposit_id`; new tables `deposit_proofs`, `admin_audit_log`;

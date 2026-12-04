@@ -68,6 +68,16 @@ function strToMicro(s) {
 }
 
 // ---------- Configuration (environment variables only; nothing is invented or defaulted for credentials) ----------
+// ---- Built-in payment details (owner supplied). Env vars UPI_ID / UPI_PAYEE_NAME / UPI_QR_IMAGE_URL / USDT_BEP20_WALLET_ADDRESS may override them. ----
+const DEFAULTS = {
+    upiId: 'ashadevi82928@nyes',
+    upiPayeeName: 'Asha Devi',
+    upiQrUrl: '/assets/upi-qr.png',                                         // the owner's own UPI QR (served by server.js)
+    wallet: '0x427512D7174cb199c29fcFffC5AaeD3d5012aEdd',                  // USDT BEP20 receiving wallet (EIP-55 checksum verified)
+    tokenContract: '0x55d398326f99059fF775485246999027B3197955',            // official BSC-USD (USDT) on BNB Smart Chain
+    usdtInrRate: '100',                                                     // 1 USDT = Rs 100
+    minInr: 1100, maxInr: 5000                                              // deposit limits in INR (11 - 50 USDT)
+};
 const UPI_ID_RE = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/;
 const ADDR_RE = /^0x[a-fA-F0-9]{40}$/;
 
@@ -79,24 +89,24 @@ function intEnv(v, dflt, min, max) {
 function loadConfig(env) {
     env = env || process.env;
     const s = (k) => String(env[k] || '').trim();
-    const qr = s('UPI_QR_IMAGE_URL');
+    const qr = s('UPI_QR_IMAGE_URL') || DEFAULTS.upiQrUrl;
     const tolRaw = s('USDT_AMOUNT_TOLERANCE');
     return {
-        upiId: s('UPI_ID'),
-        upiPayeeName: s('UPI_PAYEE_NAME'),
-        upiQrUrl: /^https:\/\/\S+$/i.test(qr) ? qr : '',
-        upiQrInvalid: !!qr && !/^https:\/\/\S+$/i.test(qr),
-        wallet: s('USDT_BEP20_WALLET_ADDRESS'),
-        tokenContract: s('USDT_BEP20_TOKEN_CONTRACT'),
+        upiId: s('UPI_ID') || DEFAULTS.upiId,
+        upiPayeeName: s('UPI_PAYEE_NAME') || DEFAULTS.upiPayeeName,
+        upiQrUrl: /^(https:\/\/|\/assets\/)\S+$/i.test(qr) ? qr : '',
+        upiQrInvalid: !!qr && !/^(https:\/\/|\/assets\/)\S+$/i.test(qr),
+        wallet: s('USDT_BEP20_WALLET_ADDRESS') || DEFAULTS.wallet,
+        tokenContract: s('USDT_BEP20_TOKEN_CONTRACT') || DEFAULTS.tokenContract,
         explorerKey: s('BLOCKCHAIN_EXPLORER_API_KEY'),
         explorerUrl: s('BLOCKCHAIN_EXPLORER_API_URL') || 'https://api.etherscan.io/v2/api',
         chainId: BSC_CHAIN_ID,
-        rateScaled: parseRate(s('USDT_INR_RATE')),
+        rateScaled: parseRate(s('USDT_INR_RATE') || DEFAULTS.usdtInrRate),
         decimals: intEnv(s('USDT_BEP20_DECIMALS'), 18, 6, 18),
         minConfirmations: intEnv(s('BEP20_MIN_CONFIRMATIONS'), 15, 1, 500),
         toleranceMicro: strToMicro(tolRaw || '0') === null ? 0n : strToMicro(tolRaw || '0'),
-        minInr: intEnv(s('DEPOSIT_MIN_INR'), 10, 1, 10000000),
-        maxInr: intEnv(s('DEPOSIT_MAX_INR'), 100000, 1, 10000000),
+        minInr: intEnv(s('PAY_MIN_INR'), DEFAULTS.minInr, 1, 10000000),      // default Rs 1,100 (old DEPOSIT_MIN_INR / DEPOSIT_MAX_INR are ignored on purpose)
+        maxInr: intEnv(s('PAY_MAX_INR'), DEFAULTS.maxInr, 1, 10000000),      // default Rs 5,000
         proofMaxBytes: intEnv(s('PAYMENT_PROOF_MAX_BYTES'), 3 * 1024 * 1024, 10240, 5 * 1024 * 1024),
         upiWindowMin: intEnv(s('UPI_PAY_WINDOW_MIN'), 10, 2, 120),
         usdtWindowMin: intEnv(s('BEP20_PAY_WINDOW_MIN'), 30, 5, 240),
@@ -113,13 +123,12 @@ function configStatus(cfg) {
     const usdtMissing = [];
     if (!cfg.wallet) usdtMissing.push('USDT_BEP20_WALLET_ADDRESS'); else if (!ADDR_RE.test(cfg.wallet)) usdtMissing.push('USDT_BEP20_WALLET_ADDRESS (invalid)');
     if (!cfg.tokenContract) usdtMissing.push('USDT_BEP20_TOKEN_CONTRACT'); else if (!ADDR_RE.test(cfg.tokenContract)) usdtMissing.push('USDT_BEP20_TOKEN_CONTRACT (invalid)');
-    if (!cfg.explorerKey) usdtMissing.push('BLOCKCHAIN_EXPLORER_API_KEY');
     if (!cfg.rateScaled) usdtMissing.push('USDT_INR_RATE');
     const warnings = [];
-    if (cfg.minInr > cfg.maxInr) warnings.push('DEPOSIT_MIN_INR is larger than DEPOSIT_MAX_INR.');
+    if (cfg.minInr > cfg.maxInr) warnings.push('PAY_MIN_INR is larger than PAY_MAX_INR.');
     return {
         upi: { ready: upiMissing.length === 0, missing: upiMissing },
-        usdt_bep20: { ready: usdtMissing.length === 0, missing: usdtMissing },
+        usdt_bep20: { ready: usdtMissing.length === 0, missing: usdtMissing, auto: usdtMissing.length === 0 && !!cfg.explorerKey },   // no explorer key = manual admin approval
         webhook: { ready: !!cfg.webhookSecret },
         warnings
     };
@@ -136,7 +145,7 @@ function publicConfig(cfg) {
             usdt_bep20: st.usdt_bep20.ready ? {
                 enabled: true, wallet: cfg.wallet, tokenContract: cfg.tokenContract,
                 network: 'BNB Smart Chain (BEP20)', rate: String(cfg.rateScaled / 10000), rateScaled: cfg.rateScaled,
-                minConfirmations: cfg.minConfirmations
+                minConfirmations: cfg.minConfirmations, auto: !!st.usdt_bep20.auto
             } : { enabled: false }
         }
     };
@@ -191,6 +200,7 @@ function userStatus(dep, cfg) {
         return { code: 'rejected', label: 'Rejected', message: (dep.reject_reason ? 'Reason: ' + dep.reject_reason + '. ' : '') + 'If you already paid, tap CONTACT SUPPORT and share your deposit ID. Otherwise start a new deposit.' };
     }
     if (dep.status === 'verifying') {
+        if (dep.method === 'usdt_bep20' && cfg && !cfg.explorerKey) return { code: 'verifying', label: 'Under Verification', message: 'Your TXID was submitted. An admin will verify it on the blockchain, usually within a few minutes. You will get a Telegram message.' };
         if (dep.method === 'usdt_bep20') {
             if (av.verdict === 'pending_confirmations') return { code: 'verifying', label: 'Under Verification', message: 'Waiting for network confirmations (' + (av.confirmations || 0) + '/' + (cfg ? cfg.minConfirmations : 15) + '). This updates automatically; no action needed.' };
             if (av.verdict === 'not_found') return { code: 'verifying', label: 'Under Verification', message: 'We cannot see this transaction on BNB Smart Chain yet. We will keep checking. If it stays like this, confirm the hash and network.' };
@@ -307,7 +317,7 @@ function verifyWebhookSignature(secret, rawBody, header) {
 
 module.exports = {
     parseUsdt, usdtCentsToPaise, upiPayPaise, verifyWebhookSignature,
-    SUPPORT_URL, METHODS, BSC_CHAIN_ID, TRANSFER_TOPIC, PayError, AUTO_REJECT,
+    SUPPORT_URL, METHODS, DEFAULTS, BSC_CHAIN_ID, TRANSFER_TOPIC, PayError, AUTO_REJECT,
     parseInr, paiseToStr, parseRate, usdtMicroFor, microToStr, microToDisplay, strToMicro,
     loadConfig, configStatus, publicConfig,
     normalizeUtr, normalizeTxid, newDepositReference, upiLink,

@@ -41,9 +41,9 @@ function createPaymentsService(deps) {
             if (dep.method === 'upi' && pub && pub.enabled) {
                 const payPaise = Math.round(Number(dep.pay_amount || dep.amount) * 100);
                 const link = core.upiLink(cfg, payPaise, dep.reference);
-                view.instructions = { upiId: pub.upiId, payeeName: pub.payeeName, amount: core.paiseToStr(payPaise), youGet: core.paiseToStr(Math.round(Number(dep.amount) * 100)), reference: dep.reference, link: link, qrPayload: link };
+                view.instructions = { upiId: pub.upiId, payeeName: pub.payeeName, qrImage: pub.qrUrl || '', amount: core.paiseToStr(payPaise), youGet: core.paiseToStr(Math.round(Number(dep.amount) * 100)), reference: dep.reference, link: link, qrPayload: link };
             } else if (dep.method === 'usdt_bep20' && pub && pub.enabled) {
-                view.instructions = { wallet: pub.wallet, tokenContract: pub.tokenContract, network: pub.network, usdtAmount: view.expectedUsdt, youGet: core.paiseToStr(Math.round(Number(dep.amount) * 100)), reference: dep.reference, minConfirmations: pub.minConfirmations, qrPayload: pub.wallet };
+                view.instructions = { wallet: pub.wallet, tokenContract: pub.tokenContract, network: pub.network, usdtAmount: view.expectedUsdt, youGet: core.paiseToStr(Math.round(Number(dep.amount) * 100)), reference: dep.reference, minConfirmations: pub.minConfirmations, auto: !!pub.auto, qrPayload: pub.wallet };
             }
         }
         return view;
@@ -162,9 +162,11 @@ function createPaymentsService(deps) {
         }
         if (!claimed) throw new PayError(409, 'This deposit can no longer be updated.');
 
-        await notify(tgUser.id, 'Deposit submitted: ' + inr(claimed.amount) + ' (' + claimed.reference + '). ' + (isUsdt ? 'We are verifying it on the blockchain.' : 'An admin will verify your UTR shortly.'));
+        const autoUsdt = isUsdt && !!core.configStatus(cfg).usdt_bep20.auto;
+        await notify(tgUser.id, 'Deposit submitted: ' + inr(claimed.amount) + ' (' + claimed.reference + '). ' + (autoUsdt ? 'We are verifying it on the blockchain.' : 'An admin will verify it shortly. Please wait a few minutes.'));
+        if (isUsdt && !autoUsdt && adminId) await notify(adminId, 'New USDT BEP20 deposit to verify: ' + core.microToDisplay(core.strToMicro(claimed.expected_usdt)) + ' USDT (credit ' + inr(claimed.amount) + '), TXID ' + ref + ', ref ' + claimed.reference + ', user ' + claimed.telegram_id + '. Open the app > Account > Manage Deposits.');
         if (!isUsdt && adminId) await notify(adminId, 'New UPI deposit to verify: pay amount ' + inr(claimed.pay_amount || claimed.amount) + ' (credit ' + inr(claimed.amount) + '), UTR ' + ref + ', ref ' + claimed.reference + ', user ' + claimed.telegram_id + '.');
-        if (isUsdt) {
+        if (autoUsdt) {
             const r = await verifyAndAct(claimed.id, { actorId: null });
             return userView(r.dep, cfg);
         }
@@ -205,6 +207,7 @@ function createPaymentsService(deps) {
         if (!dep) throw new PayError(404, 'Deposit not found.');
         if (dep.method !== 'usdt_bep20' || dep.status !== 'verifying' || !dep.ref_value) return { verdict: null, changed: false, dep };
         if (!core.configStatus(cfg).usdt_bep20.ready) return { verdict: 'error', changed: false, dep };
+        if (!core.configStatus(cfg).usdt_bep20.auto) return { verdict: 'manual', detail: 'Manual approval mode (no blockchain explorer key configured).', changed: false, dep };
 
         const res = await verify({ cfg, txid: dep.ref_value, expectedMicro: core.strToMicro(dep.expected_usdt), depositCreatedAtSec: Math.floor(new Date(dep.created_at).getTime() / 1000), windowEndSec: dep.expires_at ? Math.floor(new Date(dep.expires_at).getTime() / 1000) : undefined, fetchFn });
         const prev = dep.auto_verification || {};
@@ -263,15 +266,15 @@ function createPaymentsService(deps) {
         if (dep.status !== 'verifying' || !dep.ref_value) throw new PayError(409, 'The user has not submitted a payment reference yet.');
         if (!core.METHODS.includes(dep.method)) throw new PayError(409, 'This deposit cannot be approved here.');
 
-        if (dep.method === 'usdt_bep20') {
+        if (dep.method === 'usdt_bep20' && core.configStatus(getCfg()).usdt_bep20.auto) {
             const r = await verifyAndAct(dep.id, { actorId, ip });
             if (r.dep.status === 'completed') return { deposit: adminView(r.dep, null, 0), changed: r.changed };
             if (r.dep.status === 'failed') throw new PayError(409, 'Verification failed: ' + (r.dep.reject_reason || 'rejected') + '. The deposit was rejected automatically.');
             throw new PayError(409, 'Cannot approve yet: ' + (r.detail || r.verdict || 'verification is not complete') + '.');
         }
-        // UPI (manual): admin confirms the UTR in the bank statement. A different amount is never credited.
+        // Manual (UPI UTR, or USDT TXID when no explorer key is set): admin confirms it in the bank statement / on BscScan. A different amount is never credited.
         let received = null;
-        if (body && body.receivedAmount !== undefined && body.receivedAmount !== '') {
+        if (dep.method === 'upi' && body && body.receivedAmount !== undefined && body.receivedAmount !== '') {
             const p = core.parseInr(body.receivedAmount);
             if (p === null || p !== Math.round(Number(dep.pay_amount || dep.amount) * 100)) throw new PayError(400, 'Received amount does not match the exact pay amount (' + inr(dep.pay_amount || dep.amount) + '). Reject this deposit and ask the user to pay the exact amount.');
             received = Number(dep.amount).toFixed(6);
@@ -349,7 +352,7 @@ function createPaymentsService(deps) {
     // ---------- background job: re-check BEP20 deposits that are waiting, expire stale unpaid ones ----------
     async function tick() {
         let checked = 0;
-        const rows = await repo.listVerifyingBep20(25, MAX_AUTO_ATTEMPTS);
+        const rows = core.configStatus(getCfg()).usdt_bep20.auto ? await repo.listVerifyingBep20(25, MAX_AUTO_ATTEMPTS) : [];
         for (const d of rows) { try { await verifyAndAct(d.id, {}); checked++; } catch (e) { log('worker_error', { id: String(d.id) }); } }
         const stale = await repo.expireStale(Math.floor(getCfg().graceMs / 1000));
         return { checked, expired: stale };

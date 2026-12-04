@@ -178,7 +178,7 @@ function validateProjectInput(body, partial, findTemplate) {
 
     if (need('templateKey')) {
         const t = clean(b.templateKey, 40);
-        if (!TEMPLATE_KEYS.includes(t) || (findTemplate && !findTemplate(t))) bad('templateKey', 'Please choose one of the four designs.');
+        if (!TEMPLATE_KEYS.includes(t) || (findTemplate && !findTemplate(t))) bad('templateKey', 'Please choose one of the available designs.');
         out.templateKey = t;
     }
     if (!partial) {

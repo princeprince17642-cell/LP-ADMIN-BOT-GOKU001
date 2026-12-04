@@ -150,6 +150,27 @@ main{display:block;position:relative;padding:22px 16px calc(110px + env(safe-are
 .buy-btn{flex:0 0 auto;padding:14px 20px;border-radius:14px;font-size:13px;font-weight:900;letter-spacing:.14em;color:#1a1400;background:linear-gradient(135deg,#fde047,#facc15 55%,#eab308);box-shadow:0 8px 24px rgba(250,204,21,.35),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .15s;white-space:nowrap}
 .buy-btn:active{transform:scale(.95)}
 
+
+/* ===== Glowing buttons + design cards (Landing Page tab) ===== */
+.glow-btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:15px 14px;border:0;border-radius:16px;font:900 13px/1 inherit;letter-spacing:.14em;color:#fff;cursor:pointer;background:linear-gradient(135deg,#6366f1,#8b5cf6 55%,#d946ef);box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 10px 26px rgba(124,58,237,.45),0 0 24px rgba(139,92,246,.5);transition:transform .15s,filter .2s;animation:gbPulse 2.6s ease-in-out infinite}
+.glow-btn::after{content:"";position:absolute;top:0;left:-70%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-20deg);animation:gbShine 3.4s ease-in-out infinite}
+.glow-btn:active{transform:scale(.96)}
+.glow-btn.wide{margin-top:14px;padding:17px 14px;font-size:14px}
+.glow-btn.gold{color:#1a1400;background:linear-gradient(135deg,#fde047,#facc15 50%,#f59e0b);box-shadow:0 0 0 1px rgba(255,255,255,.35) inset,0 10px 26px rgba(250,204,21,.4),0 0 26px rgba(250,204,21,.55);animation-name:gbPulseGold}
+.glow-btn.ghost{color:#e0e7ff;background:rgba(99,102,241,.12);box-shadow:0 0 0 1.5px rgba(129,140,248,.7) inset,0 0 18px rgba(99,102,241,.35);animation:none}
+.glow-btn.ghost::after{display:none}
+@keyframes gbShine{0%,55%{left:-70%}100%{left:130%}}
+@keyframes gbPulse{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 10px 26px rgba(124,58,237,.45),0 0 20px rgba(139,92,246,.45)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.28) inset,0 12px 32px rgba(168,85,247,.6),0 0 38px rgba(217,70,239,.75)}}
+@keyframes gbPulseGold{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.35) inset,0 10px 26px rgba(250,204,21,.35),0 0 20px rgba(250,204,21,.45)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.5) inset,0 12px 32px rgba(250,204,21,.55),0 0 40px rgba(251,191,36,.85)}}
+.lp-list{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.lcard{--ac:#8b5cf6;--acb:rgba(139,92,246,.4);display:flex;flex-direction:column;padding:10px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(11,17,32,.97) 60%);border:1px solid var(--line);box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.lcard .d-name{margin-top:10px;font-size:14px}
+.lcard .d-tag{min-height:32px}
+.lcard .glow-btn{margin-top:8px;padding:12px 8px;font-size:12px;border-radius:13px}
+.lcard .glow-btn.buy{margin-top:10px}
+@media(min-width:560px){.lp-list{grid-template-columns:repeat(3,1fr)}}
+@media(prefers-reduced-motion:reduce){.glow-btn,.glow-btn::after{animation:none!important}}
+
 /* ===== Preview modal ===== */
 .modal{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:#05070f;padding-top:env(safe-area-inset-top,0px)}
 .modal[hidden]{display:none}
@@ -606,6 +627,7 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
 .ps-usdtcard small{font-size:11px;color:var(--muted)}
 .ps-amtline{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px}.ps-amtline b{font-size:30px;color:#fff;font-variant-numeric:tabular-nums}.ps-amtline span{color:var(--muted);font-weight:700}
 .ps-qrbox{width:214px;max-width:72%;margin:14px auto 8px;padding:5px;border-radius:24px;background:linear-gradient(135deg,#22d3ee,#a855f7 50%,#f59e0b)}
+.ps-qrimg{display:block;width:100%;height:auto;border-radius:19px;background:#fff;padding:8px;box-sizing:border-box}
 .ps-qr{padding:8px;border-radius:19px;background:#fff;line-height:0}.ps-qr svg{display:block;width:100%;height:auto}
 .ps-hint{text-align:center;font-size:12px;color:var(--muted);margin:2px 0 6px}
 .ps-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
@@ -695,28 +717,10 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     <div class="lp-head">
       <div class="hero-badge">LANDING PAGE DESIGNS</div>
       <h1>JOIN OUR COMMUNITY</h1>
-      <p>Tap a design to preview it and choose it. You can change your choice anytime.</p>
+      <p>Choose a design. Tap <b>BUY NOW</b> to set it up with your details, or <b>PREVIEW</b> to see it first.</p>
     </div>
-
-    <div class="stage">
-      <div class="stage-top">
-        <div class="dots"><i></i><i></i><i></i></div>
-        <div class="stage-name" id="stageName">LIVE PREVIEW</div>
-        <button class="stage-full" id="stageFull" type="button">FULL SCREEN</button>
-      </div>
-      <div class="stage-body" id="stageBody">
-        <iframe id="stageFrame" title="Landing page preview" hidden></iframe>
-        <div class="stage-ph" id="stagePh">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg>
-          <b id="stagePhTitle">Loading preview...</b>
-          <span id="stagePhText">Please wait a moment.</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="strip-title">CHOOSE A DESIGN</div>
-    <div class="strip" id="lpGallery"></div>
-    <button class="btn-ghost wide" type="button" id="openServices">YOUR SERVICES &middot; YOUR LANDING PAGES</button>
+    <button class="glow-btn violet wide" type="button" id="openServices">YOUR LANDING PAGES</button>
+    <div class="lp-list" id="lpGallery"></div>
   </section>
 
   <!-- ===================== ORDERS ===================== -->
@@ -988,29 +992,14 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   </section>
 </main>
 
-<!-- Selected design panel (Landing Pages only) -->
-<div class="selpanel" id="selPanel" hidden>
-  <div class="thumb"><iframe id="spFrame" tabindex="-1" aria-hidden="true" title="Selected design thumbnail"></iframe></div>
-  <div class="sp-text">
-    <small>&#10003; SELECTED DESIGN</small>
-    <b id="spName">Design</b>
-    <span id="spTag"></span>
-  </div>
-  <button class="buy-btn" id="buyBtn" type="button">BUY NOW</button>
-</div>
-
-<!-- Full screen preview -->
+<!-- Design preview (BUY NOW from here too) -->
 <div class="modal" id="modal" hidden>
   <div class="m-top">
     <button class="m-close" id="mClose" type="button" aria-label="Close preview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <div class="m-title"><b id="mName">Preview</b><small>FULL PREVIEW</small></div>
-    <div class="m-modes">
-      <button class="m-mode on" type="button" data-mode="mobile" aria-label="Mobile view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></button>
-      <button class="m-mode" type="button" data-mode="desktop" aria-label="Desktop view"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/></svg></button>
-    </div>
+    <div class="m-title"><b id="mName">Preview</b><small>PREVIEW</small></div>
   </div>
   <div class="m-stage" id="mStage"><iframe id="mFrame" title="Landing page preview"></iframe></div>
-  <div class="m-bottom"><button class="btn-primary btn-sm" id="mSelect" type="button" style="padding:15px;font-size:13px">USE THIS DESIGN</button></div>
+  <div class="m-bottom"><button class="glow-btn gold wide" id="mBuy" type="button">BUY NOW</button></div>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
@@ -1371,8 +1360,6 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     if (id === 'account') showAcc('main');
     if (id === 'orders') { showOrders('list'); loadOrders(); }
     if (id === 'landing' || id === 'home') layoutThumbs();
-    updatePanel();
-    if (id === 'landing') setTimeout(scrollStripToSelected, 80);
     refreshBack();
     window.scrollTo(0, 0);
   }
@@ -1387,37 +1374,50 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   // =====================================================
   //  LANDING PAGE DESIGNS (shared by Home and Landing Pages)
   // =====================================================
-  // Built-in copy of the four designs. It is used if the server list cannot be loaded,
+  // Built-in copy of all designs. It is used if the server list cannot be loaded,
   // so the gallery and the live preview are never empty.
   var FALLBACK_DESIGNS = [
-    { key: 'premium-dark',    name: 'Premium Dark',    tagline: 'Elegant black and gold luxury look' },
-    { key: 'modern-gradient', name: 'Modern Gradient', tagline: 'Vibrant colors with glass cards' },
-    { key: 'minimal-premium', name: 'Minimal Premium', tagline: 'Clean, light and refined' },
-    { key: 'neon-tech',       name: 'Neon Tech',       tagline: 'Futuristic glowing neon style' }
+    { key: "premium-dark", name: "Premium Dark", tagline: "Elegant black and gold luxury look" },
+    { key: "modern-gradient", name: "Modern Gradient", tagline: "Vibrant colors with glass cards" },
+    { key: "minimal-premium", name: "Minimal Premium", tagline: "Clean, light and refined" },
+    { key: "neon-tech", name: "Neon Tech", tagline: "Futuristic glowing neon style" },
+    { key: "royal-purple", name: "Royal Purple", tagline: "Deep violet with glowing gold accents" },
+    { key: "cyber-pink", name: "Cyber Pink", tagline: "Hot pink and electric blue neon" },
+    { key: "ocean-wave", name: "Ocean Wave", tagline: "Cool aqua glass with a deep sea glow" },
+    { key: "sunset-glow", name: "Sunset Glow", tagline: "Warm orange to magenta sunset" },
+    { key: "emerald-luxe", name: "Emerald Luxe", tagline: "Rich emerald green with gold trim" },
+    { key: "crimson-fire", name: "Crimson Fire", tagline: "Bold red and black with a fiery button" },
+    { key: "aurora-borealis", name: "Aurora Borealis", tagline: "Animated northern lights colors" },
+    { key: "glass-frost", name: "Glass Frost", tagline: "Light, icy frosted glass" },
+    { key: "retro-wave", name: "Retro Wave", tagline: "80s synthwave grid and chrome text" },
+    { key: "midnight-blue", name: "Midnight Blue", tagline: "Navy night sky with silver shine" },
+    { key: "candy-pop", name: "Candy Pop", tagline: "Playful, bright and bubbly" },
+    { key: "mono-bold", name: "Mono Bold", tagline: "Black, white and yellow, loud and clean" }
   ];
   var designs = [];
-  var selectedKey = null;
-  var previewKey = null;
-  var touched = false;
   var modalKey = null;
-  var modalMode = 'mobile';
 
   var ACCENT = {
-    'premium-dark':    ['#d4af37', 'rgba(212,175,55,.45)'],
-    'modern-gradient': ['#ec4899', 'rgba(236,72,153,.45)'],
-    'minimal-premium': ['#e5e7eb', 'rgba(229,231,235,.35)'],
-    'neon-tech':       ['#00e5ff', 'rgba(0,229,255,.45)']
+    'premium-dark': ['#d4af37', 'rgba(212,175,55,0.45)'],
+    'modern-gradient': ['#ec4899', 'rgba(236,72,153,0.45)'],
+    'minimal-premium': ['#e5e7eb', 'rgba(229,231,235,0.45)'],
+    'neon-tech': ['#00e5ff', 'rgba(0,229,255,0.45)'],
+    'royal-purple': ['#a855f7', 'rgba(168,85,247,0.45)'],
+    'cyber-pink': ['#ff2d95', 'rgba(255,45,149,0.45)'],
+    'ocean-wave': ['#22d3ee', 'rgba(34,211,238,0.45)'],
+    'sunset-glow': ['#fb923c', 'rgba(251,146,60,0.45)'],
+    'emerald-luxe': ['#10b981', 'rgba(16,185,129,0.45)'],
+    'crimson-fire': ['#ef4444', 'rgba(239,68,68,0.45)'],
+    'aurora-borealis': ['#34d399', 'rgba(52,211,153,0.45)'],
+    'glass-frost': ['#38bdf8', 'rgba(56,189,248,0.45)'],
+    'retro-wave': ['#f0abfc', 'rgba(240,171,252,0.45)'],
+    'midnight-blue': ['#3b82f6', 'rgba(59,130,246,0.45)'],
+    'candy-pop': ['#f472b6', 'rgba(244,114,182,0.45)'],
+    'mono-bold': ['#facc15', 'rgba(250,204,21,0.45)']
   };
-  function accentOf(key){ return ACCENT[key] || ['#3b82f6', 'rgba(59,130,246,.4)']; }
+  function accentOf(key){ return ACCENT[key] || ['#8b5cf6', 'rgba(139,92,246,.4)']; }
 
-  var landingView = document.getElementById('landing');
-  var stageBody = document.getElementById('stageBody');
-  var stageFrame = document.getElementById('stageFrame');
-  var stagePh = document.getElementById('stagePh');
-  var stageName = document.getElementById('stageName');
   var strip = document.getElementById('lpGallery');
-  var selPanel = document.getElementById('selPanel');
-  var spFrame = document.getElementById('spFrame');
 
   function designOf(key){
     for (var i = 0; i < designs.length; i++) if (designs[i].key === key) return designs[i];
@@ -1426,13 +1426,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   function designName(key){ var d = designOf(key); return d ? d.name : key; }
   function previewUrl(key){ return '/preview/landing/' + encodeURIComponent(key); }
 
-  function makeCard(t, mode){
-    var a = accentOf(t.key);
-    var card = el('div', mode === 'home' ? 'fcard' : 'dcard');
-    card.dataset.key = t.key;
-    card.style.setProperty('--ac', a[0]);
-    card.style.setProperty('--acb', a[1]);
-
+  function makeThumb(t){
     var thumb = el('div', 'thumb');
     var fr = document.createElement('iframe');
     fr.src = previewUrl(t.key);
@@ -1440,35 +1434,50 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     fr.tabIndex = -1;
     fr.setAttribute('title', t.name + ' preview');
     fr.setAttribute('aria-hidden', 'true');
+    fr.setAttribute('sandbox', '');
     thumb.appendChild(fr);
-    var chk = el('div', 'check');
-    chk.appendChild(svgIcon(ICON.completed));
-    thumb.appendChild(chk);
-    card.appendChild(thumb);
+    return thumb;
+  }
 
-    if (mode === 'home') {
-      var body = el('div', 'f-body');
-      body.appendChild(el('span', 'f-chip', 'COMMUNITY PAGE'));
-      body.appendChild(el('div', 'f-name', t.name));
-      body.appendChild(el('div', 'f-desc', t.tagline));
-      var btn = el('button', 'f-btn');
-      btn.type = 'button';
-      btn.appendChild(svgIcon(ICON.eye));
-      btn.appendChild(document.createTextNode('PREVIEW'));
-      btn.addEventListener('click', function(e){ e.stopPropagation(); previewFromHome(t.key); });
-      body.appendChild(btn);
-      card.appendChild(body);
-      card.addEventListener('click', function(){ previewFromHome(t.key); });
-    } else {
-      card.setAttribute('role', 'button');
-      card.tabIndex = 0;
-      card.appendChild(el('div', 'd-name', t.name));
-      card.appendChild(el('div', 'd-tag', t.tagline));
-      card.addEventListener('click', function(){ chooseDesign(t.key); });
-      card.addEventListener('keydown', function(e){
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chooseDesign(t.key); }
-      });
-    }
+  // Home: small featured card. Tapping it opens the preview.
+  function makeHomeCard(t){
+    var a = accentOf(t.key);
+    var card = el('div', 'fcard');
+    card.dataset.key = t.key;
+    card.style.setProperty('--ac', a[0]);
+    card.style.setProperty('--acb', a[1]);
+    card.appendChild(makeThumb(t));
+    var body = el('div', 'f-body');
+    body.appendChild(el('span', 'f-chip', 'COMMUNITY PAGE'));
+    body.appendChild(el('div', 'f-name', t.name));
+    body.appendChild(el('div', 'f-desc', t.tagline));
+    var btn = el('button', 'f-btn');
+    btn.type = 'button';
+    btn.appendChild(svgIcon(ICON.eye));
+    btn.appendChild(document.createTextNode('PREVIEW'));
+    btn.addEventListener('click', function(e){ e.stopPropagation(); openPreview(t.key); });
+    body.appendChild(btn);
+    card.appendChild(body);
+    card.addEventListener('click', function(){ openPreview(t.key); });
+    return card;
+  }
+
+  // Landing Page tab: BUY NOW on top, PREVIEW below.
+  function makeLpCard(t){
+    var a = accentOf(t.key);
+    var card = el('div', 'lcard');
+    card.dataset.key = t.key;
+    card.style.setProperty('--ac', a[0]);
+    card.style.setProperty('--acb', a[1]);
+    card.appendChild(makeThumb(t));
+    card.appendChild(el('div', 'd-name', t.name));
+    card.appendChild(el('div', 'd-tag', t.tagline));
+    var buy = el('button', 'glow-btn gold buy', 'BUY NOW'); buy.type = 'button';
+    buy.addEventListener('click', function(){ buyDesign(t.key); });
+    var pv = el('button', 'glow-btn ghost', 'PREVIEW'); pv.type = 'button';
+    pv.addEventListener('click', function(){ openPreview(t.key); });
+    card.appendChild(buy);
+    card.appendChild(pv);
     return card;
   }
 
@@ -1476,11 +1485,10 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     var home = document.getElementById('homeGallery');
     home.textContent = '';
     strip.textContent = '';
-    designs.forEach(function(t){
-      home.appendChild(makeCard(t, 'home'));
-      strip.appendChild(makeCard(t, 'lp'));
+    designs.forEach(function(t, i){
+      if (i < 4) home.appendChild(makeHomeCard(t));      // Home shows the first four; the Landing Page tab shows all
+      strip.appendChild(makeLpCard(t));
     });
-    applySelection();
     layoutThumbs();
     setTimeout(layoutThumbs, 300);
   }
@@ -1495,101 +1503,6 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   }
   window.addEventListener('resize', function(){ layoutThumbs(); if (state.modal) layoutModal(); });
 
-  function scrollStripToSelected(){
-    var c = strip.querySelector('.dcard.is-sel') || strip.querySelector('.dcard.is-view');
-    if (!c || !strip.clientWidth) return;
-    strip.scrollTo({ left: c.offsetLeft - (strip.clientWidth - c.offsetWidth) / 2, behavior: 'smooth' });
-  }
-
-  function stagePlaceholder(title, text){
-    stageFrame.hidden = true;
-    stagePh.hidden = false;
-    document.getElementById('stagePhTitle').textContent = title;
-    document.getElementById('stagePhText').textContent = text;
-  }
-
-  // The Live Preview always shows a design: the chosen one, otherwise the one being browsed, otherwise the first.
-  function currentPreview(){
-    return selectedKey || previewKey || (designs[0] ? designs[0].key : null);
-  }
-
-  function updateStage(){
-    var key = currentPreview();
-    if (!key) { stagePlaceholder('Designs are loading', 'Please wait a moment.'); stageName.textContent = 'LIVE PREVIEW'; return; }
-    stagePh.hidden = true;
-    stageFrame.hidden = false;
-    stageName.textContent = designName(key).toUpperCase();
-    if (stageFrame.dataset.key !== key) {
-      stageFrame.dataset.key = key;
-      stageBody.classList.add('fade');
-      stageFrame.src = previewUrl(key);
-      setTimeout(function(){ stageBody.classList.remove('fade'); }, 900);
-      fetch(previewUrl(key)).then(function(r){
-        if (!r.ok) stagePlaceholder('Preview unavailable', 'This design could not be loaded (error ' + r.status + ').');
-      }).catch(function(){
-        stagePlaceholder('Preview unavailable', 'Check your internet connection and try again.');
-      });
-    }
-  }
-  stageFrame.addEventListener('load', function(){ stageBody.classList.remove('fade'); });
-
-  function updatePanel(){
-    var show = !!selectedKey && state.view === 'landing';
-    selPanel.hidden = !show;
-    landingView.classList.toggle('has-sel', show);
-    if (selectedKey) {
-      var d = designOf(selectedKey);
-      document.getElementById('spName').textContent = d ? d.name : selectedKey;
-      document.getElementById('spTag').textContent = d ? d.tagline : '';
-      if (spFrame.dataset.key !== selectedKey) {
-        spFrame.dataset.key = selectedKey;
-        spFrame.src = previewUrl(selectedKey);
-      }
-      if (show) layoutThumbs();
-    }
-  }
-
-  function applySelection(){
-    var viewKey = currentPreview();
-    document.querySelectorAll('.dcard, .fcard').forEach(function(c){
-      var on = c.dataset.key === selectedKey;
-      c.classList.toggle('is-sel', on);
-      c.classList.toggle('is-view', !on && c.dataset.key === viewKey && c.classList.contains('dcard'));
-      if (c.classList.contains('dcard')) c.setAttribute('aria-pressed', on ? 'true' : 'false');
-    });
-    updateStage();
-    updatePanel();
-    updateModalSelect();
-    if (state.view === 'landing') scrollStripToSelected();
-  }
-
-  var saveTimer = null;
-  function queueSave(key){
-    if (!authed()) return;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(function(){
-      api('/api/landing/select', { method: 'POST', body: { template: key } }).catch(function(e){
-        toast('Could not save your design. ' + friendlyError(e), 'err');
-      });
-    }, 400);
-  }
-
-  function setSelected(key){
-    touched = true;
-    selectedKey = key;
-    previewKey = key;
-    applySelection();
-    queueSave(key);
-  }
-  function chooseDesign(key){
-    if (key === selectedKey) { openPreview(key); return; }
-    setSelected(key);
-  }
-  function previewFromHome(key){
-    go('landing');
-    setSelected(key);
-  }
-
   function useDesigns(list){
     designs = (list && list.length) ? list : FALLBACK_DESIGNS;
     buildGalleries();
@@ -1601,17 +1514,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     }).then(function(d){ useDesigns(d && d.templates); }).catch(function(){ useDesigns(null); });
   }
 
-  function loadSelection(){
-    if (!authed()) return;
-    api('/api/landing/selection').then(function(d){
-      if (touched) return;
-      selectedKey = d.selected || null;
-      if (selectedKey) previewKey = selectedKey;
-      applySelection();
-    }).catch(function(){});
-  }
-
-  // ----- BUY NOW: opens the project creation form with the selected design -----
+  // ----- BUY NOW: opens the project creation form with the chosen design -----
   var projectsUiLoading = false;
   function loadProjectsUi(cb){
     if (window.GDXProjects) { cb(true); return; }
@@ -1625,61 +1528,37 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     s.onerror = function(){ projectsUiLoading = false; cb(false); };
     document.head.appendChild(s);
   }
-  document.getElementById('buyBtn').addEventListener('click', function(){
-    if (!selectedKey) { toast('Please select a design first.', 'err'); return; }
+  function buyDesign(key){
+    if (!key) return;
+    if (authed()) api('/api/landing/select', { method: 'POST', body: { template: key } }).catch(function(){ /* the design is also sent with the form */ });
     loadProjectsUi(function(ok){
-      if (ok) window.GDXProjects.open(selectedKey);
-      else toast('The project form could not be loaded. Make sure projects-ui.js is uploaded to the server.', 'err');
+      if (ok) window.GDXProjects.open(key);
+      else toast('The project form could not be loaded. Please try again.', 'err');
     });
-  });
+  }
 
-  // ----- YOUR SERVICES -> Your Landing Pages (separate management screen in projects-ui.js) -----
+  // ----- YOUR LANDING PAGES (management screen in projects-ui.js) -----
   var osBtn = document.getElementById('openServices');
   if (osBtn) osBtn.addEventListener('click', function(){
     loadProjectsUi(function(ok){
-      if (ok) window.GDXProjects.openList();
+      if (ok) window.GDXProjects.openPages();
       else toast('Your Landing Pages could not be loaded. Please try again.', 'err');
     });
   });
 
-  // ----- Full screen preview -----
+  // ----- Preview (simple viewer with BUY NOW) -----
   var modal = document.getElementById('modal');
   var mStage = document.getElementById('mStage');
   var mFrame = document.getElementById('mFrame');
-  var mSelect = document.getElementById('mSelect');
-
   function layoutModal(){
     var w = mStage.clientWidth, h = mStage.clientHeight;
     if (!w || !h) return;
-    if (modalMode === 'mobile') {
-      var fw = Math.min(w, 430);
-      mFrame.style.width = fw + 'px';
-      mFrame.style.height = h + 'px';
-      mFrame.style.transform = 'none';
-      mFrame.style.left = ((w - fw) / 2) + 'px';
-    } else {
-      var DW = 1100;
-      var s = Math.min(1, w / DW);
-      mFrame.style.width = DW + 'px';
-      mFrame.style.height = (h / s) + 'px';
-      mFrame.style.transform = 'scale(' + s + ')';
-      mFrame.style.left = ((w - DW * s) / 2) + 'px';
-    }
+    var fw = Math.min(w, 430);
+    mFrame.style.width = fw + 'px';
+    mFrame.style.height = h + 'px';
+    mFrame.style.transform = 'none';
+    mFrame.style.left = ((w - fw) / 2) + 'px';
   }
-  function updateModalSelect(){
-    if (!modalKey) return;
-    var on = modalKey === selectedKey;
-    mSelect.textContent = on ? 'SELECTED \u2713' : 'USE THIS DESIGN';
-    mSelect.classList.toggle('btn-sel-on', on);
-  }
-  function setMode(mode){
-    modalMode = mode;
-    document.querySelectorAll('.m-mode').forEach(function(b){ b.classList.toggle('on', b.dataset.mode === mode); });
-    layoutModal();
-  }
-  document.querySelectorAll('.m-mode').forEach(function(b){
-    b.addEventListener('click', function(){ setMode(b.dataset.mode); });
-  });
   function openPreview(key){
     modalKey = key;
     document.getElementById('mName').textContent = designName(key);
@@ -1687,8 +1566,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     modal.hidden = false;
     state.modal = true;
     document.body.style.overflow = 'hidden';
-    setMode('mobile');
-    updateModalSelect();
+    layoutModal();
     refreshBack();
   }
   function closeModal(){
@@ -1700,14 +1578,10 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     refreshBack();
   }
   document.getElementById('mClose').addEventListener('click', closeModal);
-  mSelect.addEventListener('click', function(){
+  document.getElementById('mBuy').addEventListener('click', function(){
     var key = modalKey;
     closeModal();
-    if (key && key !== selectedKey) setSelected(key);
-  });
-  document.getElementById('stageFull').addEventListener('click', function(){
-    var k = currentPreview();
-    if (k) openPreview(k); else toast('Designs are still loading.', '');
+    if (key) buyDesign(key);
   });
 
   // =====================================================
@@ -2209,7 +2083,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   }
 
   // ---------- Add Funds (Deposit page) ----------
-  var PRESETS = { upi: [100, 300, 500, 1000, 2000, 5000], usdt_bep20: [10, 20, 50, 100, 500, 1000] };
+  var PRESETS = { upi: [1100, 1500, 2000, 3000, 4000, 5000], usdt_bep20: [11, 15, 20, 30, 40, 50] };
   var afMsg = document.getElementById('afMsg'), afCreate = document.getElementById('afCreate'), afAmount = document.getElementById('afAmount');
   var afBusy = false;
   function isUsdtMethod(){ return pay.method === 'usdt_bep20'; }
@@ -2256,8 +2130,9 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     var isU = isUsdtMethod(), chip = document.getElementById('afChip');
     if (isU && methodEnabled('usdt_bep20')) {
       var minC = Math.ceil(payCfg.minInr * 100 * 10000 / payCfg.methods.usdt_bep20.rateScaled) / 100;
-      chip.textContent = 'Minimum deposit: ' + minC + ' USDT \u00B7 Network: BEP20 (BNB Smart Chain) \u00B7 1 USDT = \u20B9' + payCfg.methods.usdt_bep20.rate;
-    } else chip.textContent = 'Pay via UPI or scan the QR code. Minimum deposit: \u20B9' + payCfg.minInr + '.';
+      var maxC = Math.floor(payCfg.maxInr * 100 * 10000 / payCfg.methods.usdt_bep20.rateScaled) / 100;
+      chip.textContent = 'Min ' + minC + ' USDT \u00B7 Max ' + maxC + ' USDT \u00B7 BEP20 (BNB Smart Chain) \u00B7 1 USDT = \u20B9' + payCfg.methods.usdt_bep20.rate;
+    } else chip.textContent = 'Pay by UPI QR. Minimum \u20B9' + payCfg.minInr + ' \u00B7 Maximum \u20B9' + payCfg.maxInr + '.';
     var pr = document.getElementById('afPresets'); pr.textContent = '';
     PRESETS[pay.method].forEach(function(n){
       var b = el('button', 'amt-chip', (isU ? '' : '\u20B9') + n); b.type = 'button'; b.dataset.v = String(n);
@@ -2380,7 +2255,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     var isU = dep.method === 'usdt_bep20', v = input.value.trim();
     if (!v) { setMsg(msg, isU ? 'Please paste your TXID (transaction hash).' : 'Please enter your UTR / transaction ID.', 'err'); return; }
     var old = btn.textContent;
-    btn.disabled = true; btn.textContent = isU ? 'Verifying...' : 'Submitting...'; msg.hidden = true;
+    btn.disabled = true; btn.textContent = (isU && dep.instructions && dep.instructions.auto) ? 'Verifying...' : 'Submitting...'; msg.hidden = true;
     api('/api/payments/deposits/' + encodeURIComponent(dep.id) + '/submit', { method: 'POST', body: { reference: v } }).then(function(d){
       showSheet(d.deposit);
       if (d.deposit.status === 'completed') { toast('Payment received', 'ok'); loadWallet(); } else toast('Submitted', 'ok');
@@ -2434,8 +2309,12 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
       var get = el('div', 'ps-get'); get.appendChild(el('small', '', 'You get')); get.appendChild(el('b', '', '\u20B9' + formatINR(Number(ins.youGet)))); top.appendChild(get);
       b.appendChild(top);
       b.appendChild(el('div', 'ps-warn', 'Pay \u20B9' + ins.amount + ' exactly, with the paise. This exact amount is reserved only for you. If you change it, your payment cannot be matched to this deposit.'));
-      b.appendChild(sheetQr(ins.qrPayload));
-      b.appendChild(el('div', 'ps-hint', 'Scan with any UPI app. The amount is filled in for you.'));
+      if (ins.qrImage) {
+        var qb = el('div', 'ps-qrbox'), qi = el('img', 'ps-qrimg'); qi.src = ins.qrImage; qi.alt = 'UPI QR'; qi.width = 232; qi.height = 232; qi.decoding = 'async';
+        qi.addEventListener('error', function(){ qb.textContent = ''; qb.appendChild(sheetQr(ins.qrPayload).firstChild); });
+        qb.appendChild(qi); b.appendChild(qb);
+      } else b.appendChild(sheetQr(ins.qrPayload));
+      b.appendChild(el('div', 'ps-hint', 'Scan this QR with any UPI app and pay exactly \u20B9' + ins.amount + '. Or tap Pay with UPI app below.'));
       b.appendChild(sheetField('Amount', '\u20B9' + ins.amount, ins.amount));
       b.appendChild(sheetField('UPI ID', ins.upiId, ins.upiId));
       if (ins.payeeName) b.appendChild(sheetField('Payee name', ins.payeeName));
@@ -2470,7 +2349,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
       card.appendChild(sheetField('Wallet address (BNB Smart Chain)', ins.wallet, ins.wallet, true));
       b.appendChild(card);
       if (pending) b.appendChild(sheetTimer('Expiration time'));
-      var st = pending ? sheetStatus('Waiting for payment', 'Send the exact amount, then paste your TXID. Verification is automatic.') : sheetStatus('Verifying on the blockchain', us.message || '');
+      var st = pending ? sheetStatus('Waiting for payment', (ins.auto ? 'Send the exact amount, then paste your TXID. Verification is automatic.' : 'Send the exact amount, then paste your TXID and submit. An admin approves it within a few minutes.')) : sheetStatus(ins.auto ? 'Verifying on the blockchain' : 'Waiting for admin approval', us.message || '');
       st.id = 'psStatus'; b.appendChild(st);
       b.appendChild(el('div', 'ps-get-line', 'You will receive \u20B9' + formatINR(Number(ins.youGet))));
       if (pending) {
@@ -2482,11 +2361,11 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
           else toast('Long-press the field to paste.', 'err');
         });
         ir.appendChild(pb); b.appendChild(ir);
-        var vb = el('button', 'btn-primary btn-wide', 'Verify payment'); vb.type = 'button'; vb.id = 'psSubmit'; vb.style.marginTop = '12px';
+        var vb = el('button', 'btn-primary btn-wide', ins.auto ? 'Verify payment' : 'Submit TXID'); vb.type = 'button'; vb.id = 'psSubmit'; vb.style.marginTop = '12px';
         var vm = el('div', 'msg'); vm.id = 'psMsg'; vm.hidden = true;
         vb.addEventListener('click', function(){ submitReference(dep, ti, vb, vm); });
         b.appendChild(vb); b.appendChild(vm);
-        b.appendChild(el('div', 'ps-note', 'Pay first, then paste the TXID and tap Verify payment. After the timer ends, new payments can no longer be matched.'));
+        b.appendChild(el('div', 'ps-note', 'Pay first, then paste the TXID and submit it. After the timer ends, new payments can no longer be matched.'));
       }
       b.appendChild(sheetUpload(dep));
     }
@@ -2822,7 +2701,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     accError.hidden = true;
     accError.textContent = '';
     if (!authed()) { accountOffline(); return; }
-    loadProfile(); loadWallet(); loadStats(); loadConfig(); loadSelection();
+    loadProfile(); loadWallet(); loadStats(); loadConfig();
   }
   function retryAccount(){
     profileCard.classList.add('skeleton');
@@ -2836,7 +2715,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   // Each start-up step is isolated: one failing step can never stop the others.
   function safely(fn){ try { fn(); } catch (e) { if (window.console) console.error(e); } }
   safely(function(){ setGreeting(''); });
-  safely(function(){ useDesigns(null); });          // show the four designs immediately
+  safely(function(){ useDesigns(null); });          // show the designs immediately
   safely(function(){ loadDesigns(); });             // then refresh the list from the server
   safely(function(){ loadAccount(); });
   safely(function(){ loadProjectsUi(function(){}); });   // adds the "MY LANDING PAGES & TRACKING" entry

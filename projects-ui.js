@@ -5,10 +5,22 @@
 
   var tg = window.Telegram && window.Telegram.WebApp;
   var TEMPLATES = [
-    { key: 'premium-dark', name: 'Premium Dark', tagline: 'Elegant black and gold luxury look' },
-    { key: 'modern-gradient', name: 'Modern Gradient', tagline: 'Vibrant colors with glass cards' },
-    { key: 'minimal-premium', name: 'Minimal Premium', tagline: 'Clean, light and refined' },
-    { key: 'neon-tech', name: 'Neon Tech', tagline: 'Futuristic glowing neon style' }
+    { key: "premium-dark", name: "Premium Dark", tagline: "Elegant black and gold luxury look" },
+    { key: "modern-gradient", name: "Modern Gradient", tagline: "Vibrant colors with glass cards" },
+    { key: "minimal-premium", name: "Minimal Premium", tagline: "Clean, light and refined" },
+    { key: "neon-tech", name: "Neon Tech", tagline: "Futuristic glowing neon style" },
+    { key: "royal-purple", name: "Royal Purple", tagline: "Deep violet with glowing gold accents" },
+    { key: "cyber-pink", name: "Cyber Pink", tagline: "Hot pink and electric blue neon" },
+    { key: "ocean-wave", name: "Ocean Wave", tagline: "Cool aqua glass with a deep sea glow" },
+    { key: "sunset-glow", name: "Sunset Glow", tagline: "Warm orange to magenta sunset" },
+    { key: "emerald-luxe", name: "Emerald Luxe", tagline: "Rich emerald green with gold trim" },
+    { key: "crimson-fire", name: "Crimson Fire", tagline: "Bold red and black with a fiery button" },
+    { key: "aurora-borealis", name: "Aurora Borealis", tagline: "Animated northern lights colors" },
+    { key: "glass-frost", name: "Glass Frost", tagline: "Light, icy frosted glass" },
+    { key: "retro-wave", name: "Retro Wave", tagline: "80s synthwave grid and chrome text" },
+    { key: "midnight-blue", name: "Midnight Blue", tagline: "Navy night sky with silver shine" },
+    { key: "candy-pop", name: "Candy Pop", tagline: "Playful, bright and bubbly" },
+    { key: "mono-bold", name: "Mono Bold", tagline: "Black, white and yellow, loud and clean" }
   ];
   var FIELD_IDS = { templateKey: 'gp-tpl', pixelId: 'gp-pixel', capiToken: 'gp-capi', testEventCode: 'gp-test', botToken: 'gp-bot', channelId: 'gp-channel',
     channelName: 'gp-name', pageName: 'gp-pagename', channelUrl: 'gp-channelurl', logo: 'gp-logo' };
@@ -583,7 +595,7 @@
     }).catch(function (e) { retryBox(renderPages, e); });
   }
 
-  // Four design cards. PREVIEW never creates or buys anything; BUY NOW continues into the normal create flow with that design.
+  // Design cards (all designs). PREVIEW never creates or buys anything; BUY NOW continues into the normal create flow with that design.
   function buyDesign(key) {
     lastKey = key;
     api('/api/landing/select', { method: 'POST', body: { template: key } }).catch(function () { /* the selection is also sent with the form */ });
@@ -591,11 +603,12 @@
   }
   function renderDesigns() {
     titleEl.textContent = 'CHOOSE A DESIGN';
-    var h = '<div class="gp-note">Pick one of the four designs. PREVIEW shows the full page. BUY NOW continues with that design. The page you publish looks exactly like its preview.</div><div class="gp-tcards">' +
-      TEMPLATES.slice(0, 4).map(function (t) {
+    var h = '<div class="gp-note">Pick a design. BUY NOW continues with that design; PREVIEW shows the full page. The page you publish looks exactly like its preview.</div><div class="gp-tcards">' +
+      TEMPLATES.map(function (t) {
         return '<div class="gp-tcard"><div class="gp-thumb"><iframe src="/preview/landing/' + esc(t.key) + '" sandbox="" loading="lazy" tabindex="-1" title="' + esc(t.name) + '"></iframe></div>' +
           '<b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span>' +
-          '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm ghost" data-prev="' + esc(t.key) + '" style="flex:1">PREVIEW</button><button type="button" class="gp-btn sm gold" data-buy="' + esc(t.key) + '" style="flex:1">BUY NOW</button></div></div>';
+          '<button type="button" class="gp-btn gold wide" data-buy="' + esc(t.key) + '" style="margin-top:10px">BUY NOW</button>' +
+          '<button type="button" class="gp-btn ghost wide" data-prev="' + esc(t.key) + '" style="margin-top:8px">PREVIEW</button></div>';
       }).join('') + '</div>';
     body.innerHTML = h;
     body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { push('preview', { key: b.getAttribute('data-prev') }); }); });
@@ -750,6 +763,10 @@
     if (!tg || !tg.initData) { toast('Please open GDX STORE inside Telegram.', 'err'); return; }
     ensureDom(); stack = []; show(); push('list', {});
   }
+  function openPages() {
+    if (!tg || !tg.initData) { toast('Please open GDX STORE inside Telegram.', 'err'); return; }
+    ensureDom(); stack = []; show(); push('pages', {});
+  }
   function openOrders() {
     if (!tg || !tg.initData) { toast('Please open GDX STORE inside Telegram.', 'err'); return; }
     ensureDom(); stack = []; show(); push('orders', {});
@@ -800,5 +817,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startInject); else startInject();
 
-  window.GDXProjects = { open: open, openList: openList, openServices: openList, openOrders: openOrders };
+  window.GDXProjects = { open: open, openList: openList, openPages: openPages, openServices: openList, openOrders: openOrders };
 })()

@@ -410,6 +410,14 @@ app.get('/logo.png', (req, res) => {
     res.sendFile(file);
 });
 
+// Owner's UPI QR image (only this exact file is served)
+app.get('/assets/upi-qr.png', (req, res) => {
+    const file = path.join(__dirname, 'assets', 'upi-qr.png');
+    if (!fs.existsSync(file)) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.sendFile(file);
+});
+
 // ---------- Landing page designs ----------
 
 // Public: list of the four designs (name + tagline only)
