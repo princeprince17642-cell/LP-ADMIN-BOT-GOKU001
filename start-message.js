@@ -49,11 +49,18 @@ function normalizeUrl(raw) {
     let u = String(raw || '').trim();
     if (!u) return null;
     if (/^dashboard$/i.test(u)) return { dashboard: true };
+    let forced = null;
+    if (/^link:/i.test(u)) { forced = 'link'; u = u.slice(5).trim(); }           // link:https://x.com  -> plain link
+    else if (/^app:/i.test(u)) { forced = 'app'; u = u.slice(4).trim(); }        // app:https://x.com   -> Mini App
     if (/^@[A-Za-z0-9_]{4,}$/.test(u)) return { url: 'https://t.me/' + u.slice(1) };
     if (/^(t\.me|telegram\.me)\//i.test(u)) u = 'https://' + u;
     if (/^tg:\/\/\S+$/i.test(u)) return { url: u };
-    if (/^https?:\/\/[^\s]+\.[^\s]+$/i.test(u)) return { url: u };
-    return null;
+    if (!/^https?:\/\/[^\s]+\.[^\s]+$/i.test(u)) return null;
+    const isTelegramLink = /^https?:\/\/(t|telegram)\.me\//i.test(u);
+    // your own https website opens as a real Mini App (Start dialog + Mini App icon) unless you force link:
+    if (/^https:\/\//i.test(u) && !isTelegramLink && forced !== 'link') return { webapp: u };
+    if (forced === 'app') return null;                                             // app: needs https and not a t.me link
+    return { url: u };
 }
 // -> { rows: [[{text,url|dashboard}]], rest: [non-button lines], errors: [string] }
 function parseButtons(src) {
@@ -65,14 +72,19 @@ function parseButtons(src) {
         if (line.indexOf('|') === -1) { rest.push(lineRaw); continue; }
         const row = [];
         for (const part of line.split('&&')) {
-            const seg = part.split('|').map(x => x.trim());          // Label | link | optional colour (blue / green / red)
+            const seg = part.split('|').map(x => x.trim());          // Label | link | optional colour (blue/green/red) | optional emoji id (digits)
             let label = seg[0] || '';
             const target = seg.length >= 2 ? normalizeUrl(seg[1]) : null;
-            const style = seg.length >= 3 ? normalizeStyle(seg[2]) : null;
-            if (!label || !target || seg.length > 3 || (seg.length === 3 && !style)) { errors.push(line); row.length = 0; break; }
+            let style = null, icon = null, extraOk = seg.length <= 4;
+            for (const x of seg.slice(2)) {
+                if (normalizeStyle(x) && !style) style = normalizeStyle(x);
+                else if (/^\d{5,30}$/.test(x) && !icon) icon = x;
+                else extraOk = false;
+            }
+            if (!label || !target || !extraOk) { errors.push(line); row.length = 0; break; }
             if (label.startsWith('~')) label = label.slice(1).trim();
             else label = boldText(label.replace(/^\*\*(.+)\*\*$/, '$1'));
-            row.push(Object.assign({ text: label.slice(0, 60) }, target, style ? { style } : {}));
+            row.push(Object.assign({ text: label.slice(0, 60) }, target, style ? { style } : {}, icon ? { icon } : {}));
             count++;
         }
         if (row.length) rows.push(row.slice(0, 4));
@@ -88,8 +100,8 @@ function extractMarkup(markup) {
     for (const r of src) {
         const row = [];
         for (const b of r) {
-            if (b && b.text && b.url) { row.push(Object.assign({ text: String(b.text), url: b.url }, normalizeStyle(b.style) ? { style: normalizeStyle(b.style) } : {})); kept++; }
-            else if (b && b.text && b.web_app && b.web_app.url) { row.push(Object.assign({ text: String(b.text), webapp: b.web_app.url }, normalizeStyle(b.style) ? { style: normalizeStyle(b.style) } : {})); kept++; }
+            if (b && b.text && b.url) { row.push(Object.assign({ text: String(b.text), url: b.url }, normalizeStyle(b.style) ? { style: normalizeStyle(b.style) } : {}, b.icon_custom_emoji_id ? { icon: String(b.icon_custom_emoji_id) } : {})); kept++; }
+            else if (b && b.text && b.web_app && b.web_app.url) { row.push(Object.assign({ text: String(b.text), webapp: b.web_app.url }, normalizeStyle(b.style) ? { style: normalizeStyle(b.style) } : {}, b.icon_custom_emoji_id ? { icon: String(b.icon_custom_emoji_id) } : {})); kept++; }
             else skipped++;
         }
         if (row.length) rows.push(row);
@@ -101,6 +113,7 @@ function buildMarkup(buttons, webAppUrl) {
     const kb = buttons.map(row => row.map(b => {
         const o = b.dashboard ? { text: b.text, web_app: { url: webAppUrl } }
             : (b.webapp ? { text: b.text, web_app: { url: b.webapp } } : { text: b.text, url: b.url });
+        if (b.icon) o.icon_custom_emoji_id = b.icon;    // emoji shown on the left of the label
         if (b.style) o.style = b.style;                  // same colour as the original button (blue / green / red)
         return o;
     }));
@@ -145,7 +158,7 @@ function createHandler(deps) {
         return 'start-default';
     }
 
-    const FORMAT_HELP = 'Button format - one button per line:\nOpen Store | https://example.com\nChannel | t.me/mychannel && Support | @mysupport   (two buttons in one row)\nOpen Dashboard | dashboard   (opens the Mini App)\nColour (optional 3rd part): Open Store | dashboard | green   (blue / green / red)';
+    const FORMAT_HELP = 'Button format - one button per line:\nOpen Store | https://example.com\nChannel | t.me/mychannel && Support | @mysupport   (two buttons in one row)\nOpen Dashboard | dashboard   (opens the Mini App)\nColour (optional 3rd part): Open Store | dashboard | green   (blue / green / red)\nIcon on the left (optional last part): Open Panel | dashboard | green | <emoji id from /emojiid>';
     function fail(chatId, r) { return tg('sendMessage', { chat_id: chatId, text: '❌ Telegram rejected it: ' + ((r && r.description) || 'unknown error') + '\nNothing was saved.' }); }
 
     async function onAdmin(m, cmd) {
@@ -177,6 +190,24 @@ function createHandler(deps) {
             await tg('sendMessage', { chat_id: chatId, text: buttons.length ? '✅ Buttons saved (preview above).' : '✅ Buttons removed - /start now sends only your message.' });
             return buttons.length ? 'buttons-saved' : 'buttons-cleared';
         }
+        if (cmd.name === 'emojiid') {
+            const found = [];
+            const scan = (msg) => {
+                if (!msg) return;
+                const txt = msg.text || msg.caption || '';
+                for (const e of (msg.entities || msg.caption_entities || [])) {
+                    if (e.type === 'custom_emoji' && e.custom_emoji_id) {
+                        // offsets are in UTF-16 units, same as JS string indexes
+                        found.push((txt.substr(e.offset, e.length) || '•') + '  ' + e.custom_emoji_id);
+                    }
+                }
+            };
+            scan(m.reply_to_message); scan(m);
+            await tg('sendMessage', { chat_id: chatId, text: found.length
+                ? 'Custom emoji IDs (copy the number into a button as the last part):\n\n' + found.join('\n') + '\n\nExample:\nOpen Panel | dashboard | green | ' + found[0].split('  ')[1]
+                : 'No premium/custom emoji found. Send me a message that contains the animated (custom) emoji you want, then reply to it with /emojiid.' });
+            return 'emojiid';
+        }
         if (cmd.name === 'link') {
             let uname = '';
             try { const me = await tg('getMe', {}); uname = me && me.ok && me.result && me.result.username ? me.result.username : ''; } catch (e) { log('getme_failed', e.message); }
@@ -195,7 +226,7 @@ function createHandler(deps) {
             // No link given -> the button opens your own main dashboard (Mini App)
             let label = (i === -1 ? cmd.arg : cmd.arg.slice(0, i)).trim();
             const target = i === -1 ? { dashboard: true } : normalizeUrl(cmd.arg.slice(i + 1));
-            const url = target && (target.dashboard ? webAppUrl : target.url);
+            const url = target && (target.dashboard ? webAppUrl : (target.webapp || target.url));
             if (!label || !url || !/^https:\/\//i.test(url)) {
                 await tg('sendMessage', { chat_id: chatId, text: 'Menu button = the button next to the message bar.\\nUse:\\n/menu Open Store | https://your-store-link.com\\n/menu Open Store   (no link needed - opens your own main dashboard)\\n\\nThe link must be https:// and opens inside Telegram as a Mini App/web page (t.me links do not work here).\\n/nomenu - back to default' });
                 return 'menu-help';
@@ -256,7 +287,7 @@ function createHandler(deps) {
         const cmd = parseCommand(m.text || m.caption || '');
         if (!cmd) return 'ignored';
         if (cmd.name === 'start') return onStart(m.chat.id);
-        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons' || cmd.name === 'menu' || cmd.name === 'nomenu' || cmd.name === 'link') {
+        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons' || cmd.name === 'menu' || cmd.name === 'nomenu' || cmd.name === 'link' || cmd.name === 'emojiid') {
             const isAdmin = adminId && String(m.from.id) === adminId && m.chat.type === 'private';
             if (!isAdmin) return 'ignored';                              // non-admins get no reaction at all
             if (!(ctx && ctx.secretOk)) { log('admin_command_rejected_no_secret', cmd.name); return 'rejected-no-secret'; }

@@ -32,3 +32,9 @@ Security is unchanged: only the admin id, only in a private chat, only with Tele
 - No link? Just write `/menu Open Store` - the button opens your own main dashboard (same as `| dashboard`).
 - **Colours:** if the message you reply to has coloured buttons (blue / green / red), the same colour is kept automatically. For typed buttons add a 3rd part: `Open Store | dashboard | green` (blue, green or red). Needs a recent Telegram app (Feb 2026+); older apps show plain buttons. The menu button next to the message bar cannot be coloured (Telegram does not allow it).
 - `/link` - shows your dashboard/store link and your bot link.
+
+## Mini App buttons + icons on the left (update)
+- A normal `https://` website written in a button (`Fake Websites | https://site.com`) now opens as a real **Mini App** (Start dialog + Mini App icon), like big bots do. `t.me/...` and `@name` stay normal link buttons (arrow icon). Force a plain link with `link:https://x.com`.
+- **Icon on the left of a button** (custom emoji): `/emojiid` (reply to a message containing the animated emoji) gives its number, then add it as the last part: `Open Panel | dashboard | green | 5368324170671202286`.
+  Telegram only allows this if the **owner account of the bot has Telegram Premium** (or the bot has a Fragment username). If not allowed, Telegram rejects it, the bot shows the error and saves nothing.
+- The Mini App icon on the menu button (next to the message bar) is automatic with `/menu`.
