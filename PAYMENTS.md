@@ -6,7 +6,8 @@ No UPI gateway is integrated (manual verification only). TRC20 is not offered.
 | Variable | Needed for | Notes |
 |---|---|---|
 | `UPI_ID` | UPI | e.g. `name@bank`. Without it UPI is disabled and the admin sees a warning |
-| `UPI_QR_IMAGE_URL` | UPI (optional) | `https://` image URL of your QR |
+| `UPI_PAY_WINDOW_MIN` / `BEP20_PAY_WINDOW_MIN` | optional | payment timers, defaults 10 / 30 minutes |
+| `UPI_GATEWAY_WEBHOOK_SECRET` | future | enables the signed-webhook receiver (see README 7b) |
 | `UPI_PAYEE_NAME` | UPI (optional) | shown in the UPI app |
 | `USDT_BEP20_WALLET_ADDRESS` | USDT | your receiving wallet (`0x` + 40 hex) |
 | `USDT_BEP20_TOKEN_CONTRACT` | USDT | official USDT BEP20 contract; **you must supply and double-check it** |

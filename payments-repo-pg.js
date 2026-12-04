@@ -16,6 +16,8 @@ async function migrate(pool, log) {
     await run(`ALTER TABLE deposits ADD COLUMN IF NOT EXISTS reject_reason   TEXT`);
     await run(`ALTER TABLE deposits ADD COLUMN IF NOT EXISTS auto_verification JSONB`);
     await run(`ALTER TABLE deposits ADD COLUMN IF NOT EXISTS updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()`);
+    await run(`ALTER TABLE deposits ADD COLUMN IF NOT EXISTS pay_amount      NUMERIC(12,2)`);
+    await run(`ALTER TABLE deposits ADD COLUMN IF NOT EXISTS expires_at      TIMESTAMPTZ`);
     await run(`ALTER TABLE transactions ADD COLUMN IF NOT EXISTS deposit_id  BIGINT`);
 
     await run(`CREATE TABLE IF NOT EXISTS deposit_proofs (
@@ -45,6 +47,8 @@ async function migrate(pool, log) {
     await run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_deposits_ref_active ON deposits (method, ref_value) WHERE ref_value IS NOT NULL AND status IN ('pending','verifying','completed')`);
     // 3) the exact USDT amount is unique among open deposits (stops claiming someone else's transfer)
     await run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_deposits_open_usdt_amount ON deposits (expected_usdt) WHERE method = 'usdt_bep20' AND status IN ('pending','verifying')`);
+    // 3b) the exact UPI pay amount (requested + unique paise) is unique among open UPI deposits
+    await run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_deposits_open_upi_pay_amount ON deposits (pay_amount) WHERE method = 'upi' AND status IN ('pending','verifying')`);
     // 4) deposit reference unique (guarded: legacy data might contain duplicates, in which case we only log)
     try { await run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_deposits_reference ON deposits (reference) WHERE reference IS NOT NULL`); }
     catch (e) { (log || console.error)('uq_deposits_reference not created (existing duplicate references): ' + e.message); }
@@ -57,13 +61,14 @@ async function migrate(pool, log) {
 }
 
 const DEP_COLS = `id, telegram_id, amount, status, reference, created_at, method, expected_usdt, received_amount, ref_value,
-                  submitted_at, verified_at, reviewed_by, review_note, reject_reason, auto_verification`;
+                  submitted_at, verified_at, reviewed_by, review_note, reject_reason, auto_verification, pay_amount, expires_at`;
 
 function uniqueTarget(e) {
     if (!e || e.code !== '23505') return null;
     const c = String(e.constraint || '');
     if (/ref_active/.test(c)) return 'DUPLICATE_REF';
     if (/open_usdt_amount/.test(c)) return 'UNIQUE_EXPECTED_AMOUNT';
+    if (/open_upi_pay_amount/.test(c)) return 'UNIQUE_PAY_AMOUNT';
     if (/deposits_reference/.test(c)) return 'UNIQUE_REFERENCE';
     if (/txn_deposit_credit/.test(c)) return 'ALREADY_CREDITED';
     return null;
@@ -75,13 +80,14 @@ function makeRepo(db) {
     return {
         async insertDeposit(r) {
             try {
-                const x = await q(`INSERT INTO deposits (telegram_id, amount, status, reference, method, expected_usdt)
-                                   VALUES ($1, $2, 'pending', $3, $4, $5) RETURNING ${DEP_COLS}`, [r.telegram_id, r.amount, r.reference, r.method, r.expected_usdt]);
+                const x = await q(`INSERT INTO deposits (telegram_id, amount, status, reference, method, expected_usdt, pay_amount, expires_at)
+                                   VALUES ($1, $2, 'pending', $3, $4, $5, $6, $7) RETURNING ${DEP_COLS}`, [r.telegram_id, r.amount, r.reference, r.method, r.expected_usdt, r.pay_amount || null, r.expires_at || null]);
                 return x.rows[0];
             } catch (e) { throw mapErr(e); }
         },
         async countPending(tg) { return Number((await q(`SELECT COUNT(*) AS c FROM deposits WHERE telegram_id = $1 AND status = 'pending' AND method IS NOT NULL`, [tg])).rows[0].c); },
         async getDeposit(id) { return (await q(`SELECT ${DEP_COLS} FROM deposits WHERE id = $1`, [id])).rows[0] || null; },
+        async getDepositByReference(ref) { return (await q(`SELECT ${DEP_COLS} FROM deposits WHERE reference = $1`, [ref])).rows[0] || null; },
         async lockDeposit(id) { return (await q(`SELECT ${DEP_COLS} FROM deposits WHERE id = $1 FOR UPDATE`, [id])).rows[0] || null; },
         async claimReference(id, tg, ref) {
             try {
@@ -92,8 +98,10 @@ function makeRepo(db) {
         },
         async saveVerification(id, json) { await q(`UPDATE deposits SET auto_verification = $2::jsonb, updated_at = NOW() WHERE id = $1`, [id, JSON.stringify(json)]); },
         async finalizeCompleted(id, o) {
-            return (await q(`UPDATE deposits SET status = 'completed', received_amount = $2, reviewed_by = $3, review_note = $4, verified_at = NOW(), updated_at = NOW()
-                             WHERE id = $1 AND status IN ('pending','verifying') RETURNING ${DEP_COLS}`, [id, o.received_amount, o.reviewed_by, o.review_note])).rows[0];
+            try {
+                return (await q(`UPDATE deposits SET status = 'completed', received_amount = $2, reviewed_by = $3, review_note = $4, ref_value = COALESCE(ref_value, $5), verified_at = NOW(), updated_at = NOW()
+                                 WHERE id = $1 AND status IN ('pending','verifying') RETURNING ${DEP_COLS}`, [id, o.received_amount, o.reviewed_by, o.review_note, o.ref_value || null])).rows[0];
+            } catch (e) { throw mapErr(e); }
         },
         async finalizeFailed(id, o) {
             return (await q(`UPDATE deposits SET status = 'failed', reject_reason = $2, reviewed_by = $3, review_note = $4, verified_at = NOW(), updated_at = NOW()
@@ -151,15 +159,21 @@ function makeRepo(db) {
             return (await q(`SELECT id FROM deposits
                              WHERE method = 'usdt_bep20' AND status = 'verifying' AND ref_value IS NOT NULL
                                AND COALESCE((auto_verification->>'attempts')::int, 0) < $2
-                               AND (auto_verification->>'checkedAt' IS NULL OR (auto_verification->>'checkedAt')::timestamptz < NOW() - INTERVAL '45 seconds')
+                               AND (auto_verification->>'checkedAt' IS NULL OR (auto_verification->>'checkedAt')::timestamptz < NOW() - INTERVAL '20 seconds')
                              ORDER BY submitted_at LIMIT $1`, [limit, maxAttempts])).rows;
         },
-        // Unpaid, never-submitted deposits older than N hours are closed. They never touched a balance.
-        async expireStale(hours) {
-            const x = await q(`UPDATE deposits SET status = 'failed', reject_reason = 'Expired: no payment reference was submitted', verified_at = NOW(), updated_at = NOW()
-                               WHERE method IS NOT NULL AND status = 'pending' AND ref_value IS NULL AND created_at < NOW() - make_interval(hours => $1::int) RETURNING id`, [Math.floor(Number(hours))]);
+        // Deposits whose payment window (+ grace) ended without any reference are closed. They never touched a balance.
+        async expireStale(graceSecs) {
+            const x = await q(`UPDATE deposits SET status = 'failed', reject_reason = 'Expired: the payment window ended without a payment reference', verified_at = NOW(), updated_at = NOW()
+                               WHERE method IS NOT NULL AND status = 'pending' AND ref_value IS NULL
+                                 AND COALESCE(expires_at, created_at + INTERVAL '24 hours') + make_interval(secs => $1::int) < NOW() RETURNING id`, [Math.floor(Number(graceSecs))]);
             for (const r of x.rows) await q(`INSERT INTO admin_audit_log (actor_id, action, deposit_id, details) VALUES (0, 'deposit_expired', $1, '{}'::jsonb)`, [r.id]);
             return x.rowCount;
+        },
+        async summary() {
+            const counts = (await q(`SELECT status, COUNT(*) AS c FROM deposits WHERE method IS NOT NULL GROUP BY status`, [])).rows;
+            const today = (await q(`SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS c FROM deposits WHERE method IS NOT NULL AND status = 'completed' AND verified_at > NOW() - INTERVAL '24 hours'`, [])).rows[0];
+            return { counts, credited24h: today.total, credited24hCount: Number(today.c) };
         }
     };
 }

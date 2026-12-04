@@ -11,7 +11,7 @@ const { createPaymentsService } = require('./payments-service');
 const { migrate: migratePayments, createPgRepo } = require('./payments-repo-pg');
 const { registerPaymentRoutes } = require('./payments-routes');
 const app = express();
-app.use(express.json());
+app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));   // raw bytes kept for webhook signature checks
 app.use(express.urlencoded({ extended: true }));
 
 const DATA_DIR = process.env.RAILWAY_VOLUME_MOUNT_PATH || __dirname;

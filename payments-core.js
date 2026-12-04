@@ -25,6 +25,18 @@ function paiseToStr(p) {
     const n = Math.abs(Number(p));
     return (p < 0 ? '-' : '') + Math.floor(n / 100) + '.' + String(n % 100).padStart(2, '0');
 }
+// USDT amount typed by the user ("10", "10.5") -> integer cents of USDT. Returns null if invalid.
+function parseUsdt(v) {
+    const s = String(v === undefined || v === null ? '' : v).trim();
+    if (!/^\d{1,7}(\.\d{1,2})?$/.test(s)) return null;
+    const [w, f = ''] = s.split('.');
+    const cents = Number(w) * 100 + Number((f + '00').slice(0, 2));
+    return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+// USDT cents * (INR per USDT, scaled 1e4) -> INR paise, rounded DOWN (never credits more than was paid)
+function usdtCentsToPaise(cents, rateScaled) { return Math.floor(cents * rateScaled / 10000); }
+// UPI: unique "paise" tag (1..99) added to the requested amount, so every open deposit has its own exact pay amount
+function upiPayPaise(paise, tag) { return paise + tag; }
 // Rate "INR per 1 USDT", up to 4 decimals -> integer scaled by 10^4. Returns null if invalid.
 function parseRate(v) {
     const s = String(v === undefined || v === null ? '' : v).trim();
@@ -86,6 +98,10 @@ function loadConfig(env) {
         minInr: intEnv(s('DEPOSIT_MIN_INR'), 10, 1, 10000000),
         maxInr: intEnv(s('DEPOSIT_MAX_INR'), 100000, 1, 10000000),
         proofMaxBytes: intEnv(s('PAYMENT_PROOF_MAX_BYTES'), 3 * 1024 * 1024, 10240, 5 * 1024 * 1024),
+        upiWindowMin: intEnv(s('UPI_PAY_WINDOW_MIN'), 10, 2, 120),
+        usdtWindowMin: intEnv(s('BEP20_PAY_WINDOW_MIN'), 30, 5, 240),
+        graceMs: 15 * 60 * 1000,                       // a reference may still be submitted this long after the timer ends
+        webhookSecret: s('UPI_GATEWAY_WEBHOOK_SECRET'),
         maxPendingPerUser: 5
     };
 }
@@ -100,11 +116,11 @@ function configStatus(cfg) {
     if (!cfg.explorerKey) usdtMissing.push('BLOCKCHAIN_EXPLORER_API_KEY');
     if (!cfg.rateScaled) usdtMissing.push('USDT_INR_RATE');
     const warnings = [];
-    if (!cfg.upiQrUrl) warnings.push(cfg.upiQrInvalid ? 'UPI_QR_IMAGE_URL must be an https:// URL. Users will see the UPI ID without a QR code.' : 'UPI_QR_IMAGE_URL is not set. Users will see the UPI ID without a QR code.');
     if (cfg.minInr > cfg.maxInr) warnings.push('DEPOSIT_MIN_INR is larger than DEPOSIT_MAX_INR.');
     return {
         upi: { ready: upiMissing.length === 0, missing: upiMissing },
         usdt_bep20: { ready: usdtMissing.length === 0, missing: usdtMissing },
+        webhook: { ready: !!cfg.webhookSecret },
         warnings
     };
 }
@@ -114,12 +130,12 @@ function publicConfig(cfg) {
     const st = configStatus(cfg);
     return {
         supportUrl: SUPPORT_URL,
-        minInr: cfg.minInr, maxInr: cfg.maxInr,
+        minInr: cfg.minInr, maxInr: cfg.maxInr, upiWindowMin: cfg.upiWindowMin, usdtWindowMin: cfg.usdtWindowMin,
         methods: {
             upi: st.upi.ready ? { enabled: true, upiId: cfg.upiId, payeeName: cfg.upiPayeeName, qrUrl: cfg.upiQrUrl } : { enabled: false },
             usdt_bep20: st.usdt_bep20.ready ? {
                 enabled: true, wallet: cfg.wallet, tokenContract: cfg.tokenContract,
-                network: 'BNB Smart Chain (BEP20)', rate: String(cfg.rateScaled / 10000),
+                network: 'BNB Smart Chain (BEP20)', rate: String(cfg.rateScaled / 10000), rateScaled: cfg.rateScaled,
                 minConfirmations: cfg.minConfirmations
             } : { enabled: false }
         }
@@ -139,7 +155,7 @@ function newDepositReference() {
     return 'DEP-' + crypto.randomBytes(5).toString('hex').toUpperCase();
 }
 function upiLink(cfg, amountPaise, reference) {
-    const q = [`pa=${encodeURIComponent(cfg.upiId)}`];
+    const q = [`pa=${encodeURIComponent(cfg.upiId).replace(/%40/g, '@')}`];       // '@' stays raw, exactly like a UPI app's own QR
     if (cfg.upiPayeeName) q.push(`pn=${encodeURIComponent(cfg.upiPayeeName)}`);
     q.push(`am=${paiseToStr(amountPaise)}`, 'cu=INR', `tn=${encodeURIComponent(reference)}`);
     return 'upi://pay?' + q.join('&');
@@ -183,14 +199,15 @@ function userStatus(dep, cfg) {
         return { code: 'verifying', label: 'Under Verification', message: 'Your UTR was submitted. An admin will verify it against the bank record. You will get a Telegram message.' };
     }
     if (dep.method === 'usdt_bep20') return { code: 'pending', label: 'Pending', message: 'Send exactly ' + microToDisplay(strToMicro(dep.expected_usdt)) + ' USDT (BEP20) to the address shown, then submit the transaction hash.' };
-    return { code: 'pending', label: 'Pending', message: 'Pay exactly ' + amt + ' by UPI using the reference shown, then submit your UTR (12 digit transaction ID).' };
+    const pay = '\u20B9' + paiseToStr(Math.round(Number(dep.pay_amount || dep.amount) * 100));
+    return { code: 'pending', label: 'Pending', message: 'Pay exactly ' + pay + ' (with the paise) by UPI, then submit your UTR (12 digit transaction ID) below.' };
 }
 
 // ---------- BEP20 verification (BscScan / Etherscan API V2, chainid=56) ----------
 // Returns { verdict, ... } where verdict is one of:
-//   ok | overpaid | underpaid | pending_confirmations | not_found | failed_tx | wrong_token | wrong_wallet | no_transfer | too_old | error
+//   ok | overpaid | underpaid | pending_confirmations | not_found | failed_tx | wrong_token | wrong_wallet | no_transfer | too_old | too_late | error
 async function verifyBep20(opts) {
-    const { cfg, txid, expectedMicro, depositCreatedAtSec } = opts;
+    const { cfg, txid, expectedMicro, depositCreatedAtSec, windowEndSec } = opts;
     const fetchFn = opts.fetchFn || fetch;
     const result = (verdict, extra) => Object.assign({ verdict, confirmations: 0, receivedMicro: null }, extra || {});
 
@@ -253,7 +270,9 @@ async function verifyBep20(opts) {
         if (depositCreatedAtSec) {
             const b = await call({ module: 'proxy', action: 'eth_getBlockByNumber', tag: '0x' + txBlock.toString(16), boolean: 'false' });
             if (isApiError(b) || !b.result || !/^0x[0-9a-fA-F]+$/.test(String(b.result.timestamp))) return out('error', 'Could not read the block time.');
-            if (Number(BigInt(b.result.timestamp)) < depositCreatedAtSec - 120) return out('too_old', 'This transaction was made before the deposit was created.');
+            const ts = Number(BigInt(b.result.timestamp));
+            if (ts < depositCreatedAtSec - 120) return out('too_old', 'This transaction was made before the deposit was created.');
+            if (windowEndSec && ts > windowEndSec + 300) return out('too_late', 'This transaction was made after the payment window ended.');
         }
         if (receivedMicro > exp + tol) return out('overpaid', 'Received ' + microToStr(receivedMicro) + ' USDT but expected ' + microToStr(exp) + ' USDT.');
         if (confirmations < cfg.minConfirmations) return out('pending_confirmations', 'Waiting for confirmations.');
@@ -271,10 +290,23 @@ const AUTO_REJECT = {
     no_transfer: 'No USDT (BEP20) transfer to our wallet was found in this transaction',
     underpaid: 'The amount received was less than the exact amount required',
     overpaid: 'The amount received was more than the exact amount required (contact support if you overpaid)',
-    too_old: 'This transaction was made before the deposit was created'
+    too_old: 'This transaction was made before the deposit was created',
+    too_late: 'This transaction was made after the payment window ended'
 };
 
+// ---------- Payment-gateway webhook (gateway-agnostic) ----------
+// Signature = hex HMAC-SHA256 of the RAW request body with UPI_GATEWAY_WEBHOOK_SECRET, sent in the X-Signature header
+// (an optional "sha256=" prefix is accepted). Compared in constant time. Returns true/false.
+function verifyWebhookSignature(secret, rawBody, header) {
+    if (!secret || !Buffer.isBuffer(rawBody) || !header) return false;
+    const given = String(header).trim().replace(/^sha256=/i, '').toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(given)) return false;
+    const want = crypto.createHmac('sha256', secret).update(rawBody).digest();
+    return crypto.timingSafeEqual(want, Buffer.from(given, 'hex'));
+}
+
 module.exports = {
+    parseUsdt, usdtCentsToPaise, upiPayPaise, verifyWebhookSignature,
     SUPPORT_URL, METHODS, BSC_CHAIN_ID, TRANSFER_TOPIC, PayError, AUTO_REJECT,
     parseInr, paiseToStr, parseRate, usdtMicroFor, microToStr, microToDisplay, strToMicro,
     loadConfig, configStatus, publicConfig,

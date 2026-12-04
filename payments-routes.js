@@ -77,8 +77,21 @@ function registerPaymentRoutes(app, o) {
             res.json({ ok: true, proofCount: out.proofCount });
         }));
 
+    // ----- gateway webhook: no Telegram login; authenticated by HMAC signature over the raw body -----
+    app.post('/api/payments/webhook/upi', ready, async (req, res) => {
+        try {
+            const raw = Buffer.isBuffer(req.rawBody) ? req.rawBody : null;
+            if (!raw) return res.status(400).json({ ok: false, error: 'Send the body as application/json.' });
+            const out = await service.handleUpiWebhook(raw, req.get('X-Signature'), ip(req));
+            res.status(out.status).json(out.body);
+        } catch (e) { log('webhook_error', { message: e && e.message }); res.status(500).json({ ok: false, error: 'Server error.' }); }
+    });
+
     // ----- admin -----
     app.get('/api/admin/payments/config-status', requireTelegramAuth, adminOnly, (req, res) => res.json({ ok: true, status: service.configWarnings() }));
+    app.get('/api/admin/payments/summary', requireTelegramAuth, adminOnly, ready, wrap(async (req, res) => {
+        res.json({ ok: true, summary: await service.adminSummary() });
+    }));
     app.get('/api/admin/payments', requireTelegramAuth, adminOnly, ready, wrap(async (req, res) => {
         res.json(Object.assign({ ok: true }, await service.adminList(req.query || {})));
     }));
@@ -110,7 +123,7 @@ function registerPaymentRoutes(app, o) {
         running = true;
         try { await service.tick(); } catch (e) { log('payments_tick_error', { message: e && e.message }); }
         running = false;
-    }, 60000);
+    }, 30000);
     if (timer.unref) timer.unref();
     return { stop: () => clearInterval(timer) };
 }

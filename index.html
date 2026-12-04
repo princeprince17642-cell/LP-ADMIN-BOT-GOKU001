@@ -558,6 +558,84 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
 .pay-row{width:100%;text-align:left;cursor:pointer}
 .pay-inp{margin-top:12px}
 .pay-audit{font-size:12px;color:var(--muted);line-height:1.6}
+/* ---- deposit page + payment sheet (video-style; reuses existing tokens) ---- */
+.pm-head{display:flex;align-items:baseline;justify-content:space-between;margin:22px 2px 10px}
+.pm-head b{font-size:15px;color:#fff}.pm-head span{font-size:11.5px;color:var(--muted)}
+.pm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pm-card{position:relative;display:flex;align-items:center;gap:10px;padding:12px;border-radius:18px;text-align:left;background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(11,17,32,.97) 60%);border:1px solid var(--line);color:#fff;min-width:0}
+.pm-card.sel{border-color:var(--violet);box-shadow:0 0 0 1px var(--violet),0 8px 24px rgba(110,90,255,.28)}
+.pm-card:disabled{opacity:.45}
+.pm-ico{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:12px;letter-spacing:.04em;color:#fff;background:linear-gradient(135deg,#5b4bd6,#3b82f6)}
+.pm-ico.usdt{background:linear-gradient(135deg,#10b981,#059669);font-size:20px}
+.pm-txt{display:flex;flex-direction:column;min-width:0}.pm-txt b{font-size:13px;line-height:1.2}.pm-txt small{font-size:10.5px;color:var(--muted);margin-top:2px}
+.pm-check{position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-radius:50%;background:var(--violet);display:none;place-items:center}
+.pm-card.sel .pm-check{display:grid}.pm-check svg{width:11px;height:11px;stroke:#fff;fill:none;stroke-width:3}
+.af-chip{margin-top:12px;padding:13px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line);font-size:12.5px;color:var(--text)}
+.af-h{margin:22px 2px 10px;font-size:16px;font-weight:800;color:#fff}
+.amt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.amt-chip{padding:18px 6px;border-radius:16px;font-size:16px;font-weight:800;color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(11,17,32,.97) 60%);border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.amt-chip.on{border-color:var(--violet);background:linear-gradient(160deg,rgba(124,92,255,.35),rgba(30,24,80,.95));box-shadow:0 0 0 1px var(--violet)}
+.amt-input{display:flex;align-items:center;gap:10px;margin-top:12px;padding:0 14px;border-radius:16px;background:rgba(7,9,19,.7);border:1px solid var(--line)}
+.amt-input span{font-size:18px;color:var(--muted)}.amt-input em{font-style:normal;font-size:11px;color:var(--muted)}
+.amt-input input{flex:1;min-width:0;padding:15px 0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:16px;font-weight:700}
+.sum-card{margin-top:12px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:13px;color:var(--muted)}.sum-row b{color:#fff;font-variant-numeric:tabular-nums}.sum-row.tot b{color:var(--green)}
+.af-go{margin-top:14px}
+/* sheet */
+.ps-overlay{position:fixed;inset:0;z-index:80;display:none;align-items:flex-end;justify-content:center;background:rgba(3,4,12,.74);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.ps-overlay.on{display:flex}
+.ps-sheet{width:100%;max-width:520px;max-height:94vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,#15152e,#0b0c1b);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;box-shadow:0 -20px 60px rgba(0,0,0,.5)}
+.ps-grab{width:44px;height:4px;border-radius:4px;background:rgba(255,255,255,.2);margin:0 auto 14px}
+.ps-brand{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:16px;background:rgba(124,92,255,.10);border:1px solid var(--line)}
+.ps-bname{font-weight:900;font-size:14px;letter-spacing:.02em;color:#fff}.ps-bname .y{color:var(--yellow)}.ps-bname .b{color:#60a5fa}
+.ps-secure{font-size:11px;font-weight:700;color:var(--green);padding:5px 10px;border-radius:999px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3)}
+.ps-top{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:16px}
+.ps-label{font-size:12px;color:var(--muted)}
+.ps-bigamt{font-size:36px;font-weight:900;line-height:1.1;color:#8f7bff;font-variant-numeric:tabular-nums}
+.ps-get{text-align:center;padding:7px 14px;border-radius:14px;border:1px solid rgba(245,158,11,.55);background:rgba(245,158,11,.08)}
+.ps-get small{display:block;font-size:10.5px;color:var(--muted)}.ps-get b{font-size:16px;color:var(--amber)}
+.ps-usdt-head{display:flex;align-items:center;gap:12px;margin-top:16px}
+.ps-usdt-ico{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:900;color:#fff;background:linear-gradient(135deg,#10b981,#059669)}
+.ps-usdt-head b{font-size:28px;color:#fff}
+.ps-net{font-size:11.5px;font-weight:700;color:#e5e7eb;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.ps-warn{display:flex;gap:10px;margin-top:14px;padding:12px 14px;border-radius:14px;font-size:12.5px;line-height:1.5;color:#fde68a;background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.35)}
+.ps-warn.violet{color:#e5e7ff;background:rgba(124,92,255,.14);border-color:var(--line-hi)}
+.ps-warn b{color:#fff}
+.ps-order{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12.5px;color:var(--muted)}.ps-order b{color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace}
+.ps-usdtcard{margin-top:12px;padding:14px;border-radius:18px;background:rgba(255,255,255,.035);border:1px solid var(--line)}
+.ps-usdtcard small{font-size:11px;color:var(--muted)}
+.ps-amtline{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 10px}.ps-amtline b{font-size:30px;color:#fff;font-variant-numeric:tabular-nums}.ps-amtline span{color:var(--muted);font-weight:700}
+.ps-qrbox{width:214px;max-width:72%;margin:14px auto 8px;padding:5px;border-radius:24px;background:linear-gradient(135deg,#22d3ee,#a855f7 50%,#f59e0b)}
+.ps-qr{padding:8px;border-radius:19px;background:#fff;line-height:0}.ps-qr svg{display:block;width:100%;height:auto}
+.ps-hint{text-align:center;font-size:12px;color:var(--muted);margin:2px 0 6px}
+.ps-field{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.ps-field small{display:block;font-size:11px;color:var(--muted);margin-bottom:3px}.ps-field b{font-size:15px;color:#fff;word-break:break-all;font-variant-numeric:tabular-nums}
+.ps-field.mono b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+.ps-copy{flex:0 0 auto;padding:9px 14px;border-radius:12px;font-size:12px;font-weight:800;color:#d9d3ff;background:rgba(124,92,255,.22);border:1px solid var(--line-hi)}
+.ps-timer{margin-top:12px;padding:12px 14px;border-radius:16px;background:rgba(34,197,94,.07);border:1px solid rgba(34,197,94,.3)}
+.ps-timer .r{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#d1fae5}.ps-timer .r b{font-size:20px;color:var(--green);font-variant-numeric:tabular-nums}
+.ps-timer.exp{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.35)}.ps-timer.exp .r b{color:var(--red)}
+.ps-bar{height:6px;margin-top:8px;border-radius:6px;background:rgba(255,255,255,.1);overflow:hidden}.ps-bar i{display:block;height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,#22c55e,#86efac);transition:width 1s linear}
+.ps-status{display:flex;gap:12px;align-items:center;margin-top:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.ps-status small{display:block;font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:2px}.ps-status b{font-size:14px;color:var(--green)}
+.ps-spin{flex:0 0 26px;width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.14);border-top-color:var(--green);animation:psspin 1s linear infinite}
+@keyframes psspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.ps-spin{animation-duration:2.5s}}
+.ps-get-line{text-align:center;margin-top:14px;font-size:13px;color:var(--muted)}.ps-get-line b{color:var(--green)}
+.ps-inp{display:flex;gap:8px;align-items:center;margin-top:10px;padding:4px 6px 4px 14px;border-radius:16px;background:rgba(7,9,19,.7);border:1px solid var(--line)}
+.ps-inp input{flex:1;min-width:0;padding:12px 0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:13.5px}
+.ps-paste{padding:8px 12px;border-radius:10px;font-size:11.5px;font-weight:800;color:#d9d3ff;background:rgba(124,92,255,.25)}
+.ps-row2{display:flex;gap:10px;margin-top:12px}.ps-row2>*{flex:1;margin-top:0!important}
+.ps-note{margin-top:12px;font-size:11.5px;color:var(--muted);line-height:1.5;text-align:center}
+.ps-load{padding:56px 10px;text-align:center}.ps-load .ps-spin{margin:0 auto 18px;width:38px;height:38px;border-top-color:var(--violet)}.ps-load b{display:block;color:#fff;font-size:15px}.ps-load small{color:var(--muted);font-size:12px}
+.ps-result{margin-top:18px;padding:22px 16px;text-align:center;border-radius:20px;border:1px solid var(--line)}
+.ps-result.ok{background:rgba(34,197,94,.08);border-color:rgba(34,197,94,.35)}.ps-result.bad{background:rgba(248,113,113,.08);border-color:rgba(248,113,113,.35)}
+.ps-result .ic{width:54px;height:54px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-size:28px;font-weight:900;color:#fff}
+.ps-result.ok .ic{background:var(--green)}.ps-result.bad .ic{background:#ef4444}.ps-result b{display:block;font-size:18px;color:#fff}.ps-result p{margin:8px 0 0;font-size:13px;color:var(--text);line-height:1.5}
+.ps-up{margin-top:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.03);border:1px dashed var(--line)}.ps-up>small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:8px}
+.ps-up input[type=file]{width:100%;font-size:12px;color:var(--text)}
+.ps-up button{margin-top:10px}
+a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decoration:none}
 </style>
 </head>
 <body>
@@ -858,32 +936,22 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
 
     <div class="acc-sub" id="accAddFunds" hidden>
       <div class="sub-head">
-        <div class="sub-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add Funds</div>
+        <div class="sub-title"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M2.5 10h19"/></svg>Deposit</div>
         <button class="back-btn" type="button" data-back><span class="back-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></span><span class="back-txt"><small>BACK TO</small><b>Account</b></span></button>
       </div>
-      <div class="panel" style="margin-top:0">
-        <div class="panel-sub">AVAILABLE BALANCE</div>
-        <div class="pay-balnum" id="afBal">--</div>
+      <div class="balance-card" id="afBalanceCard">
+        <div class="bal-label">AVAILABLE BALANCE</div>
+        <div class="bal-amount"><span class="bal-cur">&#8377;</span><span class="bal-num" id="afBal">0</span></div>
       </div>
-      <div class="sec-title">PAYMENT METHODS</div>
-      <div class="menu" id="afMethods"></div>
-      <div class="panel">
-        <div class="panel-title">AMOUNT (INR)</div>
-        <input class="field pay-inp" id="afAmount" type="text" inputmode="decimal" placeholder="Enter amount in INR" maxlength="12" autocomplete="off" spellcheck="false">
-        <div class="pay-hint" id="afHint"></div>
-        <ol class="pay-steps" id="afSteps"></ol>
-        <button class="btn-primary btn-wide" id="afCreate" type="button">CREATE DEPOSIT</button>
-        <div class="msg" id="afMsg" hidden></div>
-      </div>
-      <button class="btn-ghost wide js-support" type="button">CONTACT SUPPORT</button>
-    </div>
-
-    <div class="acc-sub" id="accDeposit" hidden>
-      <div class="sub-head">
-        <div class="sub-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Deposit</div>
-        <button class="back-btn" type="button" data-back><span class="back-ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></span><span class="back-txt"><small>BACK TO</small><b>Deposit History</b></span></button>
-      </div>
-      <div id="depDetail"></div>
+      <div class="pm-head"><b>Payment method</b><span>Choose how to add balance</span></div>
+      <div class="pm-grid" id="afMethods"></div>
+      <div class="af-chip" id="afChip"></div>
+      <div class="af-h">Choose amount</div>
+      <div class="amt-grid" id="afPresets"></div>
+      <label class="amt-input"><span id="afUnit">&#8377;</span><input id="afAmount" type="text" inputmode="decimal" placeholder="Enter Amount" maxlength="12" autocomplete="off" spellcheck="false"><em id="afUnit2"></em></label>
+      <div class="sum-card" id="afSummary"></div>
+      <button class="btn-primary btn-wide af-go" id="afCreate" type="button">Continue with UPI-QR</button>
+      <div class="msg" id="afMsg" hidden></div>
       <button class="btn-ghost wide js-support" type="button">CONTACT SUPPORT</button>
     </div>
 
@@ -896,7 +964,8 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
         <input class="field" id="adPaySearch" type="text" placeholder="Telegram ID, deposit ID, UTR or TXID" maxlength="100" autocomplete="off" spellcheck="false">
         <button class="btn-primary" id="adPayGo" type="button">SEARCH</button>
       </div>
-      <div class="pay-filters" id="adPayFilters"></div>
+      <div class="sum-card" id="adPaySum" hidden></div>
+      <div class="pay-filters" id="adPayFilters" style="margin-top:12px"></div>
       <div class="list" id="adPayList"></div>
     </div>
 
@@ -953,6 +1022,175 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
   <button class="tab" data-go="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Orders</button>
   <button class="tab" data-go="account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Account</button>
 </nav>
+<div class="ps-overlay" id="paySheet" role="dialog" aria-modal="true" aria-label="Payment"><div class="ps-sheet" id="paySheetBody"></div></div>
+<script>
+/* Minimal QR Code encoder (byte mode, error correction M, versions 1-10). Self-contained: no network, no library.
+   Algorithm after the public QR specification (ISO/IEC 18004) as implemented by Project Nayuki's MIT-licensed reference. */
+(function (g) {
+  'use strict';
+  // Only error-correction level M is supported (the only level that was verified by decoding; see tests).
+  var ECC_PER_BLOCK = { M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26] };
+  var NUM_BLOCKS = { M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5] };
+  var FORMAT_BITS = { M: 0 };
+
+  function rawModules(ver) {
+    var r = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) { var na = Math.floor(ver / 7) + 2; r -= (25 * na - 10) * na - 55; if (ver >= 7) r -= 36; }
+    return r;
+  }
+  function dataCodewords(ver, ecc) { return Math.floor(rawModules(ver) / 8) - ECC_PER_BLOCK[ecc][ver] * NUM_BLOCKS[ecc][ver]; }
+  function utf8(str) { return Array.prototype.map.call(unescape(encodeURIComponent(str)), function (c) { return c.charCodeAt(0); }); }
+  function gfMul(x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; }
+  function rsDivisor(deg) {
+    var r = [], i, j; for (i = 0; i < deg - 1; i++) r.push(0); r.push(1);
+    var root = 1;
+    for (i = 0; i < deg; i++) { for (j = 0; j < r.length; j++) { r[j] = gfMul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = gfMul(root, 2); }
+    return r;
+  }
+  function rsRemainder(data, div) {
+    var r = div.map(function () { return 0; });
+    data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); div.forEach(function (c, i) { r[i] ^= gfMul(c, f); }); });
+    return r;
+  }
+
+  function encodeData(text, ecc) {
+    var bytes = utf8(text), ver, i, j;
+    for (ver = 1; ver <= 10; ver++) { if (4 + (ver < 10 ? 8 : 16) + bytes.length * 8 <= dataCodewords(ver, ecc) * 8) break; }
+    if (ver > 10) throw new Error('QR text too long');
+    var bits = [];
+    function put(v, n) { for (var k = n - 1; k >= 0; k--) bits.push((v >>> k) & 1); }
+    put(4, 4); put(bytes.length, ver < 10 ? 8 : 16);
+    bytes.forEach(function (b) { put(b, 8); });
+    var capBits = dataCodewords(ver, ecc) * 8;
+    put(0, Math.min(4, capBits - bits.length));
+    put(0, (8 - bits.length % 8) % 8);
+    for (var pad = 0xEC; bits.length < capBits; pad ^= 0xEC ^ 0x11) put(pad, 8);
+    var data = [];
+    for (i = 0; i < bits.length; i += 8) { var v = 0; for (j = 0; j < 8; j++) v = (v << 1) | bits[i + j]; data.push(v); }
+
+    var nb = NUM_BLOCKS[ecc][ver], bel = ECC_PER_BLOCK[ecc][ver], raw = Math.floor(rawModules(ver) / 8);
+    var nShort = nb - raw % nb, shortLen = Math.floor(raw / nb), blocks = [], div = rsDivisor(bel), k = 0;
+    for (i = 0; i < nb; i++) {
+      var dat = data.slice(k, k + shortLen - bel + (i < nShort ? 0 : 1)); k += dat.length;
+      var e = rsRemainder(dat, div); if (i < nShort) dat.push(0);
+      blocks.push(dat.concat(e));
+    }
+    var out = [];
+    for (i = 0; i < blocks[0].length; i++) blocks.forEach(function (b, jj) { if (i !== shortLen - bel || jj >= nShort) out.push(b[i]); });
+    return { ver: ver, codewords: out };
+  }
+
+  function build(text, ecc) {
+    ecc = 'M';
+    var enc = encodeData(String(text), ecc), ver = enc.ver, size = ver * 4 + 17, x, y, i, j;
+    var mod = [], fn = [];
+    for (y = 0; y < size; y++) { mod.push(new Array(size).fill(false)); fn.push(new Array(size).fill(false)); }
+    function setFn(px, py, dark) { mod[py][px] = !!dark; fn[py][px] = true; }
+    function bit(v, n) { return ((v >>> n) & 1) !== 0; }
+
+    for (i = 0; i < size; i++) { setFn(6, i, i % 2 === 0); setFn(i, 6, i % 2 === 0); }
+    function finder(cx, cy) {
+      for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) {
+        var d = Math.max(Math.abs(dx), Math.abs(dy)), xx = cx + dx, yy = cy + dy;
+        if (xx >= 0 && xx < size && yy >= 0 && yy < size) setFn(xx, yy, d !== 2 && d !== 4);
+      }
+    }
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    var pos = [];
+    if (ver > 1) {
+      var na = Math.floor(ver / 7) + 2, step = Math.ceil((ver * 4 + 4) / (na * 2 - 2)) * 2;
+      pos = [6]; for (var p = size - 7; pos.length < na; p -= step) pos.splice(1, 0, p);
+    }
+    for (i = 0; i < pos.length; i++) for (j = 0; j < pos.length; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === pos.length - 1) || (i === pos.length - 1 && j === 0)) continue;
+      for (var ay = -2; ay <= 2; ay++) for (var ax = -2; ax <= 2; ax++) setFn(pos[i] + ax, pos[j] + ay, Math.max(Math.abs(ax), Math.abs(ay)) !== 1);
+    }
+    function formatBits(mask) {
+      var data = (FORMAT_BITS[ecc] << 3) | mask, rem = data, n;
+      for (n = 0; n < 10; n++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      var bits = ((data << 10) | rem) ^ 0x5412;
+      for (n = 0; n <= 5; n++) setFn(8, n, bit(bits, n));
+      setFn(8, 7, bit(bits, 6)); setFn(8, 8, bit(bits, 7)); setFn(7, 8, bit(bits, 8));
+      for (n = 9; n < 15; n++) setFn(14 - n, 8, bit(bits, n));
+      for (n = 0; n < 8; n++) setFn(size - 1 - n, 8, bit(bits, n));
+      for (n = 8; n < 15; n++) setFn(8, size - 15 + n, bit(bits, n));
+      setFn(8, size - 8, true);
+    }
+    formatBits(0);
+    if (ver >= 7) {
+      var rem = ver, n2;
+      for (n2 = 0; n2 < 12; n2++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      var vb = (ver << 12) | rem;
+      for (n2 = 0; n2 < 18; n2++) { var b = bit(vb, n2), a = size - 11 + n2 % 3, c = Math.floor(n2 / 3); setFn(a, c, b); setFn(c, a, b); }
+    }
+
+    var cw = enc.codewords, idx = 0;
+    for (var right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (var vert = 0; vert < size; vert++) for (j = 0; j < 2; j++) {
+        x = right - j; y = ((right + 1) & 2) === 0 ? size - 1 - vert : vert;
+        if (!fn[y][x] && idx < cw.length * 8) { mod[y][x] = bit(cw[idx >>> 3], 7 - (idx & 7)); idx++; }
+      }
+    }
+    function mask(m) {
+      for (y = 0; y < size; y++) for (x = 0; x < size; x++) {
+        var inv;
+        switch (m) {
+          case 0: inv = (x + y) % 2 === 0; break;
+          case 1: inv = y % 2 === 0; break;
+          case 2: inv = x % 3 === 0; break;
+          case 3: inv = (x + y) % 3 === 0; break;
+          case 4: inv = (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; break;
+          case 5: inv = x * y % 2 + x * y % 3 === 0; break;
+          case 6: inv = (x * y % 2 + x * y % 3) % 2 === 0; break;
+          default: inv = ((x + y) % 2 + x * y % 3) % 2 === 0;
+        }
+        if (!fn[y][x] && inv) mod[y][x] = !mod[y][x];
+      }
+    }
+    function penalty() {
+      var score = 0, run, prev, dark = 0, yy, xx, line;
+      function runs(get) {
+        for (var a = 0; a < size; a++) {
+          run = 1; prev = get(a, 0);
+          for (var b = 1; b < size; b++) {
+            var cur = get(a, b);
+            if (cur === prev) { run++; if (run === 5) score += 3; else if (run > 5) score++; } else { run = 1; prev = cur; }
+          }
+        }
+      }
+      runs(function (a, b) { return mod[a][b]; }); runs(function (a, b) { return mod[b][a]; });
+      for (yy = 0; yy < size - 1; yy++) for (xx = 0; xx < size - 1; xx++) { var c = mod[yy][xx]; if (c === mod[yy][xx + 1] && c === mod[yy + 1][xx] && c === mod[yy + 1][xx + 1]) score += 3; }
+      var pat1 = '10111010000', pat2 = '00001011101';
+      for (yy = 0; yy < size; yy++) {
+        line = ''; for (xx = 0; xx < size; xx++) line += mod[yy][xx] ? '1' : '0';
+        for (xx = 0; xx + 11 <= size; xx++) { var s1 = line.substr(xx, 11); if (s1 === pat1 || s1 === pat2) score += 40; }
+        line = ''; for (xx = 0; xx < size; xx++) line += mod[xx][yy] ? '1' : '0';
+        for (xx = 0; xx + 11 <= size; xx++) { var s2 = line.substr(xx, 11); if (s2 === pat1 || s2 === pat2) score += 40; }
+      }
+      for (yy = 0; yy < size; yy++) for (xx = 0; xx < size; xx++) if (mod[yy][xx]) dark++;
+      var total = size * size; score += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+      return score;
+    }
+    var best = 0, bestScore = Infinity, m;
+    for (m = 0; m < 8; m++) { mask(m); formatBits(m); var sc = penalty(); if (sc < bestScore) { bestScore = sc; best = m; } mask(m); }
+    mask(best); formatBits(best);
+    return mod;
+  }
+
+  // Returns an <svg> string made only of numbers and fixed text (safe to assign to innerHTML).
+  function svg(text, opt) {
+    opt = opt || {};
+    var m = build(text, opt.ecc || 'M'), n = m.length, mg = opt.margin === undefined ? 2 : opt.margin, d = [], x, y;
+    for (y = 0; y < n; y++) for (x = 0; x < n; x++) if (m[y][x]) d.push('M' + (x + mg) + ',' + (y + mg) + 'h1v1h-1z');
+    var s = n + 2 * mg;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + s + ' ' + s + '" shape-rendering="crispEdges" role="img" aria-label="QR code">' +
+      '<rect width="' + s + '" height="' + s + '" fill="#fff"/><path d="' + d.join('') + '" fill="#000"/></svg>';
+  }
+  g.QR = { svg: svg, matrix: build };
+})(window);
+
+</script>
 <script>
 (function(){
   'use strict';
@@ -1092,16 +1330,17 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
   var state = { view: 'home', acc: 'main', ord: 'list', modal: false };
   var ids = ['home','landing','orders','account'];
   var views = document.querySelectorAll('.view'), tabs = document.querySelectorAll('.tab'), pill = document.getElementById('pill');
-  var subPages = { main: 'accMain', deposits: 'accDeposits', txns: 'accTxns', info: 'accInfo', addfunds: 'accAddFunds', deposit: 'accDeposit', adminpay: 'accAdminPay', admindep: 'accAdminDep' };
+  var subPages = { main: 'accMain', deposits: 'accDeposits', txns: 'accTxns', info: 'accInfo', addfunds: 'accAddFunds', adminpay: 'accAdminPay', admindep: 'accAdminDep' };
 
   function refreshBack(){
     if (!tg || !tg.BackButton) return;
-    var need = state.modal ||
+    var need = state.sheet || state.modal ||
       (state.view === 'account' && state.acc !== 'main') ||
       (state.view === 'orders' && state.ord === 'detail');
     if (need) tg.BackButton.show(); else tg.BackButton.hide();
   }
   function handleBack(){
+    if (state.sheet) { closeSheet(); return; }
     if (state.modal) { closeModal(); return; }
     if (state.view === 'account' && state.acc !== 'main') { showAcc(backFor(state.acc)); if (state.acc === 'deposits') openDeposits(); if (state.acc === 'adminpay') loadAdminList(); return; }
     if (state.view === 'orders' && state.ord === 'detail') { showOrders('list'); return; }
@@ -1868,7 +2107,7 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
   // =====================================================
   var payPollTimer = null;
   function stopPayPoll(){ if (payPollTimer) { clearInterval(payPollTimer); payPollTimer = null; } }
-  function backFor(name){ return name === 'deposit' ? 'deposits' : (name === 'admindep' ? 'adminpay' : 'main'); }
+  function backFor(name){ return name === 'admindep' ? 'adminpay' : 'main'; }
   var METHOD_LABEL = { upi: 'UPI', usdt_bep20: 'USDT (BEP20)', legacy: 'Deposit' };
   var payCfg = null;
   var pay = { method: 'upi' };
@@ -1947,7 +2186,7 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
       side.appendChild(el('div', 'row-amt amt-' + d.status, '\u20B9' + formatINR(d.amount)));
       side.appendChild(el('span', 'chip chip-' + d.status, ((d.userStatus && d.userStatus.label) || d.status).toUpperCase()));
       row.appendChild(side);
-      if (tappable) row.addEventListener('click', function(){ showDeposit(d); });
+      if (tappable) row.addEventListener('click', function(){ showSheet(d); });
       depList.appendChild(row);
     });
   }
@@ -1969,48 +2208,79 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
     });
   }
 
-  // ---------- Add Funds ----------
-  var afMsg = document.getElementById('afMsg'), afCreate = document.getElementById('afCreate');
-  var AF_STEPS = {
-    upi: [
-      'Enter the amount and tap CREATE DEPOSIT.',
-      'Pay exactly that amount to the UPI ID shown. Put the deposit reference in the payment note.',
-      'Enter your UTR (the transaction ID from your UPI app). A screenshot is optional.',
-      'An admin checks the bank record. Your balance is added only after approval.'
-    ],
-    usdt_bep20: [
-      'Enter the amount in INR and tap CREATE DEPOSIT.',
-      'Send exactly the USDT amount shown to the wallet address shown, on BNB Smart Chain (BEP20) only.',
-      'Enter the transaction hash (TXID) from your wallet.',
-      'We verify it on the blockchain and add your balance automatically. Wrong network, token, address or amount is not credited.'
-    ]
-  };
+  // ---------- Add Funds (Deposit page) ----------
+  var PRESETS = { upi: [100, 300, 500, 1000, 2000, 5000], usdt_bep20: [10, 20, 50, 100, 500, 1000] };
+  var afMsg = document.getElementById('afMsg'), afCreate = document.getElementById('afCreate'), afAmount = document.getElementById('afAmount');
+  var afBusy = false;
+  function isUsdtMethod(){ return pay.method === 'usdt_bep20'; }
+  function toMinor(v){ var p = String(v).split('.'); return Number(p[0]) * 100 + Number(((p[1] || '') + '00').slice(0, 2)); }
+  function inr2(paise){ return '\u20B9' + formatINR(paise / 100); }
+  function continueLabel(){ return isUsdtMethod() ? 'Continue with USDT BEP20' : 'Continue with UPI-QR'; }
+  // The server recomputes everything; this only previews what the user will pay and get.
+  function afCalc(){
+    var v = afAmount.value.trim(), r = { ok: false, paise: 0, cents: 0, empty: !v };
+    if (!payCfg || !v) return r;
+    if (isUsdtMethod()) {
+      if (!methodEnabled('usdt_bep20') || !/^\d{1,7}(\.\d{1,2})?$/.test(v)) return r;
+      r.cents = toMinor(v);
+      if (!r.cents) return r;
+      r.paise = Math.floor(r.cents * payCfg.methods.usdt_bep20.rateScaled / 10000);
+    } else {
+      if (!/^\d{1,9}(\.\d{1,2})?$/.test(v)) return r;
+      r.paise = toMinor(v);
+    }
+    r.ok = r.paise >= payCfg.minInr * 100 && r.paise <= payCfg.maxInr * 100;
+    return r;
+  }
+  function renderAfDynamic(){
+    var r = afCalc(), isU = isUsdtMethod();
+    document.querySelectorAll('#afPresets .amt-chip').forEach(function(b){ b.classList.toggle('on', b.dataset.v === afAmount.value.trim()); });
+    var sum = document.getElementById('afSummary'); sum.textContent = '';
+    function row(a, b, cls){ var d = el('div', 'sum-row' + (cls ? ' ' + cls : '')); d.appendChild(el('span', '', a)); d.appendChild(el('b', '', b)); sum.appendChild(d); }
+    if (isU) { row('You pay', (r.cents / 100) + ' USDT'); row('Amount', inr2(r.paise)); row('Total credited', inr2(r.paise), 'tot'); }
+    else { row('You pay', inr2(r.paise)); row('Total credited', inr2(r.paise), 'tot'); }
+    if (!r.empty && !r.ok && payCfg) sum.appendChild(el('div', 'pay-hint', 'Enter an amount between \u20B9' + payCfg.minInr + ' and \u20B9' + payCfg.maxInr + (isU ? ' (at ' + (payCfg.methods.usdt_bep20.rate) + ' INR per USDT).' : '.')));
+    afCreate.disabled = !r.ok || afBusy;
+  }
   function renderAddFunds(){
-    var box = document.getElementById('afMethods');
-    box.textContent = '';
-    [['upi', 'UPI Manual Deposit', 'Pay in INR. An admin verifies your UTR'], ['usdt_bep20', 'BEP20 / USDT Deposit', 'Pay in USDT on BNB Smart Chain. Verified on-chain']].forEach(function(m){
+    var box = document.getElementById('afMethods'); box.textContent = '';
+    [['upi', 'UPI-QR', 'Any UPI app', 'UPI'], ['usdt_bep20', 'USDT BEP20', 'BNB Chain', '\u20AE']].forEach(function(m){
       var on = methodEnabled(m[0]);
-      var b = el('button', 'menu-item' + (pay.method === m[0] ? ' sel' : '')); b.type = 'button'; b.disabled = !on;
-      var w = el('span', 'pay-mwrap');
-      w.appendChild(el('span', 'menu-text', m[1]));
-      w.appendChild(el('span', 'pay-msub', on ? m[2] : 'Currently unavailable'));
-      b.appendChild(w);
-      b.addEventListener('click', function(){ pay.method = m[0]; renderAddFunds(); });
+      var b = el('button', 'pm-card' + (pay.method === m[0] ? ' sel' : '')); b.type = 'button'; b.disabled = !on; b.dataset.method = m[0];
+      b.appendChild(el('span', 'pm-ico' + (m[0] === 'usdt_bep20' ? ' usdt' : ''), m[3]));
+      var t = el('span', 'pm-txt'); t.appendChild(el('b', '', m[1])); t.appendChild(el('small', '', on ? m[2] : 'Unavailable')); b.appendChild(t);
+      var c = el('span', 'pm-check'); c.appendChild(svgIcon(['M5 12l5 5 9-10'])); b.appendChild(c);
+      b.addEventListener('click', function(){ pay.method = m[0]; afAmount.value = ''; afMsg.hidden = true; renderAddFunds(); });
       box.appendChild(b);
     });
-    var hint = 'Minimum \u20B9' + payCfg.minInr + ', maximum \u20B9' + payCfg.maxInr + '.';
-    if (pay.method === 'usdt_bep20' && methodEnabled('usdt_bep20')) hint += ' Rate: 1 USDT = \u20B9' + payCfg.methods.usdt_bep20.rate + '.';
-    document.getElementById('afHint').textContent = hint;
-    var steps = document.getElementById('afSteps'); steps.textContent = '';
-    AF_STEPS[pay.method].forEach(function(t){ steps.appendChild(el('li', '', t)); });
-    afCreate.disabled = !methodEnabled(pay.method);
+    var isU = isUsdtMethod(), chip = document.getElementById('afChip');
+    if (isU && methodEnabled('usdt_bep20')) {
+      var minC = Math.ceil(payCfg.minInr * 100 * 10000 / payCfg.methods.usdt_bep20.rateScaled) / 100;
+      chip.textContent = 'Minimum deposit: ' + minC + ' USDT \u00B7 Network: BEP20 (BNB Smart Chain) \u00B7 1 USDT = \u20B9' + payCfg.methods.usdt_bep20.rate;
+    } else chip.textContent = 'Pay via UPI or scan the QR code. Minimum deposit: \u20B9' + payCfg.minInr + '.';
+    var pr = document.getElementById('afPresets'); pr.textContent = '';
+    PRESETS[pay.method].forEach(function(n){
+      var b = el('button', 'amt-chip', (isU ? '' : '\u20B9') + n); b.type = 'button'; b.dataset.v = String(n);
+      b.addEventListener('click', function(){ afAmount.value = String(n); afMsg.hidden = true; renderAfDynamic(); });
+      pr.appendChild(b);
+    });
+    document.getElementById('afUnit').textContent = isU ? '\u20AE' : '\u20B9';
+    document.getElementById('afUnit2').textContent = isU ? 'USDT' : '';
+    afCreate.textContent = afBusy ? 'Please wait...' : continueLabel();
+    renderAfDynamic();
   }
+  afAmount.addEventListener('input', function(){
+    var v = afAmount.value.replace(/[^0-9.]/g, ''), i = v.indexOf('.');
+    if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2);
+    afAmount.value = v; afMsg.hidden = true; renderAfDynamic();
+  });
   function openAddFunds(){
     if (state.view !== 'account') go('account');
     showAcc('addfunds');
     afMsg.hidden = true;
-    document.getElementById('afBal').textContent = '\u20B9' + document.getElementById('balNum').textContent;
-    loadWallet().then(function(){ document.getElementById('afBal').textContent = '\u20B9' + document.getElementById('balNum').textContent; });
+    var shown = document.getElementById('balNum').textContent;
+    document.getElementById('afBal').textContent = /^[0-9.,]+$/.test(shown) ? shown : '0';
+    loadWallet().then(function(){ document.getElementById('afBal').textContent = document.getElementById('balNum').textContent; });
     loadPayCfg().then(function(){
       if (!methodEnabled(pay.method)) pay.method = methodEnabled('upi') ? 'upi' : (methodEnabled('usdt_bep20') ? 'usdt_bep20' : pay.method);
       renderAddFunds();
@@ -2018,117 +2288,209 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
     }).catch(function(e){ setMsg(afMsg, friendlyError(e), 'err'); });
   }
   afCreate.addEventListener('click', function(){
-    var amount = document.getElementById('afAmount').value.trim();
-    if (!amount) { setMsg(afMsg, 'Please enter an amount.', 'err'); return; }
-    afCreate.disabled = true; afCreate.textContent = 'CREATING...'; afMsg.hidden = true;
-    api('/api/payments/deposits', { method: 'POST', body: { method: pay.method, amount: amount } }).then(function(d){
-      document.getElementById('afAmount').value = '';
-      showDeposit(d.deposit);
-      loadWallet();
-    }).catch(function(e){ setMsg(afMsg, friendlyError(e), 'err'); }).then(function(){ afCreate.textContent = 'CREATE DEPOSIT'; afCreate.disabled = !methodEnabled(pay.method); });
+    var r = afCalc();
+    if (!r.ok || afBusy) return;
+    afBusy = true; afCreate.disabled = true; afCreate.textContent = 'Please wait...'; afMsg.hidden = true;
+    openSheetLoading();
+    var body = isUsdtMethod() ? { method: 'usdt_bep20', usdtAmount: afAmount.value.trim() } : { method: 'upi', amount: afAmount.value.trim() };
+    api('/api/payments/deposits', { method: 'POST', body: body })
+      .then(function(d){ afAmount.value = ''; showSheet(d.deposit); })
+      .catch(function(e){ closeSheet(true); setMsg(afMsg, friendlyError(e), 'err'); })
+      .then(function(){ afBusy = false; afCreate.textContent = continueLabel(); renderAfDynamic(); });
   });
 
-  // ---------- Deposit detail ----------
-  function showDeposit(dep){
-    showAcc('deposit');
-    renderDeposit(dep);
-    if (dep.method === 'usdt_bep20' && dep.status === 'verifying') {
-      payPollTimer = setInterval(function(){
-        api('/api/payments/deposits/' + encodeURIComponent(dep.id)).then(function(d){
-          if (state.acc !== 'deposit') return;
-          if (d.deposit.status !== dep.status || d.deposit.confirmations !== dep.confirmations) { dep = d.deposit; renderDeposit(dep); if (dep.status !== 'verifying') { stopPayPoll(); loadWallet(); } }
-        }).catch(function(){});
-      }, 15000);
+  // ---------- Payment sheet (bottom sheet, as in the reference recording) ----------
+  var sheetEl = document.getElementById('paySheet'), sheetBody = document.getElementById('paySheetBody');
+  var sheet = { dep: null, clock: null, poll: null, offset: 0 };
+  function stopSheetTimers(){ if (sheet.clock) clearInterval(sheet.clock); if (sheet.poll) clearInterval(sheet.poll); sheet.clock = sheet.poll = null; }
+  function openSheetShell(){ sheetEl.classList.add('on'); state.sheet = true; document.body.style.overflow = 'hidden'; refreshBack(); }
+  function openSheetLoading(){
+    stopSheetTimers(); sheetBody.textContent = '';
+    sheetBody.appendChild(el('div', 'ps-grab'));
+    var l = el('div', 'ps-load'); l.appendChild(el('div', 'ps-spin')); l.appendChild(el('b', '', 'Starting secure payment...')); l.appendChild(el('small', '', 'Creating your payment amount'));
+    sheetBody.appendChild(l); openSheetShell();
+  }
+  function closeSheet(silent){
+    stopSheetTimers(); sheetEl.classList.remove('on'); state.sheet = false; document.body.style.overflow = ''; sheet.dep = null; refreshBack();
+    if (!silent) { loadWallet(); if (state.acc === 'deposits') openDeposits(); }
+  }
+  function showSheet(dep){
+    if (!state.sheet) openSheetShell();
+    stopSheetTimers();
+    sheet.dep = dep; sheet.offset = Date.parse(dep.serverNow) - Date.now();
+    renderSheet(dep);
+    if (dep.status === 'pending' || dep.status === 'verifying') {
+      sheet.clock = setInterval(updateClock, 1000); updateClock();
+      sheet.poll = setInterval(pollSheet, 5000);
     }
   }
-  function renderDeposit(dep){
-    var box = document.getElementById('depDetail');
-    box.textContent = '';
-    var us = dep.userStatus || {};
-    var isUsdt = dep.method === 'usdt_bep20';
-    var head = panel();
-    head.style.marginTop = '0';
-    var top = el('div', 'pay-top');
-    top.appendChild(el('div', 'pay-amt', '\u20B9' + formatINR(dep.amount)));
-    top.appendChild(el('span', 'chip chip-' + dep.status, (us.label || dep.status).toUpperCase()));
-    head.appendChild(top);
-    head.appendChild(kvRow('Deposit ID', '#' + dep.id));
-    head.appendChild(kvRow('Reference', dep.reference, dep.reference));
-    head.appendChild(kvRow('Method', METHOD_LABEL[dep.method] || dep.method));
-    head.appendChild(kvRow('Created', formatDate(dep.createdAt)));
-    if (dep.refValue) head.appendChild(kvRow(isUsdt ? 'TXID' : 'UTR', dep.refValue, null, isUsdt));
-    head.appendChild(el('div', 'msg ' + (us.code === 'approved' ? 'ok' : us.code === 'rejected' ? 'err' : 'info'), us.message || ''));
-    box.appendChild(head);
-
-    var open = dep.status === 'pending' || dep.status === 'verifying';
-    var ins = dep.instructions;
-    if (open && ins) {
-      var p = panel(isUsdt ? 'PAY WITH USDT (BEP20)' : 'PAY BY UPI');
-      if (!isUsdt) {
-        if (ins.qrUrl) { var img = document.createElement('img'); img.className = 'pay-qr'; img.alt = 'UPI QR code'; img.referrerPolicy = 'no-referrer'; img.src = ins.qrUrl; p.appendChild(img); }
-        p.appendChild(kvRow('UPI ID', ins.upiId, ins.upiId));
-        p.appendChild(kvRow('Amount', '\u20B9' + ins.amount, ins.amount));
-        p.appendChild(kvRow('Payment note', ins.reference, ins.reference));
-        var a = document.createElement('a'); a.className = 'btn-primary btn-wide'; a.textContent = 'PAY WITH UPI APP'; a.href = ins.link; p.appendChild(a);
-        p.appendChild(el('div', 'pay-hint', 'Pay the exact amount and add the payment note so your payment can be matched.'));
-      } else {
-        p.appendChild(kvRow('Network', ins.network));
-        p.appendChild(kvRow('Send exactly', ins.usdtAmount + ' USDT', ins.usdtAmount));
-        p.appendChild(kvRow('Wallet address', ins.wallet, ins.wallet, true));
-        p.appendChild(el('div', 'pay-hint', 'Send only USDT on BNB Smart Chain (BEP20). Other networks or tokens cannot be recovered. The amount must match exactly, including the decimals.'));
+  function fmtClock(ms){ var s = Math.max(0, Math.floor(ms / 1000)); return ('0' + Math.floor(s / 60)).slice(-2) + ':' + ('0' + (s % 60)).slice(-2); }
+  function updateClock(){
+    var d = sheet.dep, t = document.getElementById('psTimer');
+    if (!d || !t || !d.expiresAt) return;
+    var end = Date.parse(d.expiresAt), start = Date.parse(d.createdAt), left = end - (Date.now() + sheet.offset);
+    t.textContent = fmtClock(left);
+    var bar = document.getElementById('psBar'); if (bar) bar.style.width = Math.max(0, Math.min(100, left / Math.max(1, end - start) * 100)) + '%';
+    var box = document.getElementById('psTimerBox'); if (box) box.classList.toggle('exp', left <= 0);
+    var lab = document.getElementById('psTimerLabel'); if (lab && left <= 0) lab.textContent = 'Time is up';
+  }
+  // Automatic status updates: the server is the only source of truth; the sheet just asks it every few seconds.
+  function pollSheet(){
+    var d0 = sheet.dep;
+    if (!d0) return;
+    api('/api/payments/deposits/' + encodeURIComponent(d0.id)).then(function(r){
+      if (!sheet.dep || sheet.dep.id !== d0.id) return;
+      var d = r.deposit;
+      if (d.status !== d0.status || d.confirmations !== d0.confirmations) {
+        showSheet(d);
+        if (d.status === 'completed') { toast('Payment received', 'ok'); loadWallet(); }
       }
-      box.appendChild(p);
-    }
+    }).catch(function(){});
+  }
+  function sheetField(label, value, copy, mono){
+    var f = el('div', 'ps-field' + (mono ? ' mono' : ''));
+    var l = el('div'); l.appendChild(el('small', '', label)); l.appendChild(el('b', '', value)); f.appendChild(l);
+    if (copy) { var c = el('button', 'ps-copy', 'Copy'); c.type = 'button'; c.addEventListener('click', function(){ copyText(copy, label); }); f.appendChild(c); }
+    return f;
+  }
+  function sheetQr(text){
+    var box = el('div', 'ps-qrbox'), inner = el('div', 'ps-qr');
+    try { inner.innerHTML = QR.svg(text); }          // SVG built by our own encoder from numbers only
+    catch (e) { inner.style.lineHeight = '1.4'; inner.style.color = '#000'; inner.textContent = 'QR unavailable. Use the details below.'; }
+    box.appendChild(inner); return box;
+  }
+  function sheetTimer(label){
+    var t = el('div', 'ps-timer'); t.id = 'psTimerBox';
+    var r = el('div', 'r'), l = el('span', '', label); l.id = 'psTimerLabel'; r.appendChild(l);
+    var v = el('b', '', '--:--'); v.id = 'psTimer'; r.appendChild(v); t.appendChild(r);
+    var bar = el('div', 'ps-bar'), i = el('i'); i.id = 'psBar'; bar.appendChild(i); t.appendChild(bar);
+    return t;
+  }
+  function sheetStatus(title, sub){
+    var s = el('div', 'ps-status'); s.appendChild(el('div', 'ps-spin'));
+    var t = el('div'); t.appendChild(el('b', '', title)); t.appendChild(el('small', '', sub)); s.appendChild(t); return s;
+  }
+  function sheetFooter(){
+    var r = el('div', 'ps-row2');
+    var c = el('button', 'btn-ghost', 'Close'); c.type = 'button'; c.id = 'psClose'; c.addEventListener('click', function(){ closeSheet(); });
+    var s = el('button', 'btn-ghost ps-support', 'CONTACT SUPPORT'); s.type = 'button'; s.addEventListener('click', openSupport);
+    r.appendChild(c); r.appendChild(s); return r;
+  }
+  function submitReference(dep, input, btn, msg){
+    var isU = dep.method === 'usdt_bep20', v = input.value.trim();
+    if (!v) { setMsg(msg, isU ? 'Please paste your TXID (transaction hash).' : 'Please enter your UTR / transaction ID.', 'err'); return; }
+    var old = btn.textContent;
+    btn.disabled = true; btn.textContent = isU ? 'Verifying...' : 'Submitting...'; msg.hidden = true;
+    api('/api/payments/deposits/' + encodeURIComponent(dep.id) + '/submit', { method: 'POST', body: { reference: v } }).then(function(d){
+      showSheet(d.deposit);
+      if (d.deposit.status === 'completed') { toast('Payment received', 'ok'); loadWallet(); } else toast('Submitted', 'ok');
+    }).catch(function(e){ setMsg(msg, friendlyError(e), 'err'); btn.disabled = false; btn.textContent = old; });
+  }
+  function sheetUpload(dep){
+    var up = el('div', 'ps-up'); up.appendChild(el('small', '', 'Payment screenshot (optional). JPG, PNG or WebP, up to 3 MB. It helps the admin but never approves a payment by itself.'));
+    var fi = el('input'); fi.type = 'file'; fi.id = 'psFile'; fi.accept = 'image/jpeg,image/png,image/webp'; up.appendChild(fi);
+    var ub = el('button', 'btn-ghost wide', 'Upload screenshot'); ub.type = 'button'; ub.id = 'psUpload'; up.appendChild(ub);
+    var um = el('div', 'msg'); um.id = 'psUpMsg'; um.hidden = true; up.appendChild(um);
+    ub.addEventListener('click', function(){
+      var f = fi.files && fi.files[0];
+      if (!f) { setMsg(um, 'Choose an image first.', 'err'); return; }
+      if (['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) < 0) { setMsg(um, 'Only JPG, PNG or WebP images are allowed.', 'err'); return; }
+      if (f.size > 3 * 1024 * 1024) { setMsg(um, 'File is too large (max 3 MB).', 'err'); return; }
+      ub.disabled = true; ub.textContent = 'Uploading...'; um.hidden = true;
+      fetch('/api/payments/deposits/' + encodeURIComponent(dep.id) + '/proof', { method: 'POST', headers: { 'X-Telegram-Init-Data': tg ? tg.initData : '', 'Content-Type': f.type }, body: f })
+        .then(function(res){ return res.json().then(function(d){ if (!res.ok) throw new Error(d.error || 'Upload failed'); return d; }, function(){ throw new Error('Upload failed'); }); })
+        .then(function(d){ setMsg(um, 'Screenshot uploaded (' + d.proofCount + '/3).', 'ok'); fi.value = ''; })
+        .catch(function(e){ setMsg(um, friendlyError(e), 'err'); })
+        .then(function(){ ub.disabled = false; ub.textContent = 'Upload screenshot'; });
+    });
+    return up;
+  }
+  function renderSheetResult(dep, isU){
+    var b = sheetBody, ok = dep.status === 'completed', us = dep.userStatus || {};
+    var r = el('div', 'ps-result ' + (ok ? 'ok' : 'bad'));
+    r.appendChild(el('div', 'ic', ok ? '\u2713' : '\u2715'));
+    r.appendChild(el('b', '', ok ? 'Payment received' : 'Payment not completed'));
+    r.appendChild(el('p', '', us.message || ''));
+    b.appendChild(r);
+    b.appendChild(sheetField('Order No.', '#' + dep.reference, dep.reference, true));
+    b.appendChild(sheetField(ok ? 'Credited to wallet' : 'Deposit amount', '\u20B9' + formatINR(dep.amount)));
+    if (dep.refValue) b.appendChild(sheetField(isU ? 'TXID' : 'UTR', dep.refValue, dep.refValue, true));
+    b.appendChild(sheetFooter());
+  }
+  function renderSheet(dep){
+    var b = sheetBody, isU = dep.method === 'usdt_bep20', ins = dep.instructions, us = dep.userStatus || {}, pending = dep.status === 'pending';
+    b.textContent = '';
+    b.appendChild(el('div', 'ps-grab'));
+    var br = el('div', 'ps-brand'), nm = el('div', 'ps-bname');
+    nm.appendChild(el('span', 'y', 'GOKU ')); nm.appendChild(el('span', '', 'AGENCY ')); nm.appendChild(el('span', 'b', 'STORE'));
+    br.appendChild(nm); br.appendChild(el('span', 'ps-secure', 'Secure')); b.appendChild(br);
+    if (dep.status === 'completed' || dep.status === 'failed') { renderSheetResult(dep, isU); return; }
+    if (!ins) { b.appendChild(el('div', 'msg err', 'This payment method is not available right now. Please contact support.')); b.appendChild(sheetFooter()); return; }
 
-    if (dep.status === 'pending') {
-      var sp = panel(isUsdt ? 'SUBMIT TRANSACTION HASH' : 'SUBMIT UTR', isUsdt ? 'After sending, paste the transaction hash (TXID) from your wallet.' : 'After paying, enter the UTR / transaction ID from your UPI app.');
-      var inp = el('input', 'field pay-inp'); inp.type = 'text'; inp.maxLength = 80; inp.autocomplete = 'off'; inp.spellcheck = false;
-      inp.setAttribute('autocapitalize', 'off'); inp.placeholder = isUsdt ? '0x...' : 'UTR / transaction ID';
-      var sb = el('button', 'btn-primary btn-wide', 'SUBMIT'); sb.type = 'button';
-      var sm = el('div', 'msg'); sm.hidden = true;
-      sb.addEventListener('click', function(){
-        var v = inp.value.trim();
-        if (!v) { setMsg(sm, isUsdt ? 'Please enter the transaction hash.' : 'Please enter the UTR.', 'err'); return; }
-        sb.disabled = true; sb.textContent = 'SUBMITTING...'; sm.hidden = true;
-        api('/api/payments/deposits/' + encodeURIComponent(dep.id) + '/submit', { method: 'POST', body: { reference: v } }).then(function(d){
-          toast('Deposit submitted', 'ok'); showDeposit(d.deposit); loadWallet();
-        }).catch(function(e){ setMsg(sm, friendlyError(e), 'err'); sb.disabled = false; sb.textContent = 'SUBMIT'; });
-      });
-      sp.appendChild(inp); sp.appendChild(sb); sp.appendChild(sm);
-      box.appendChild(sp);
+    if (!isU) {
+      // ---- UPI ----
+      var top = el('div', 'ps-top'), left = el('div');
+      left.appendChild(el('div', 'ps-label', 'Pay exactly')); left.appendChild(el('div', 'ps-bigamt', '\u20B9' + ins.amount)); top.appendChild(left);
+      var get = el('div', 'ps-get'); get.appendChild(el('small', '', 'You get')); get.appendChild(el('b', '', '\u20B9' + formatINR(Number(ins.youGet)))); top.appendChild(get);
+      b.appendChild(top);
+      b.appendChild(el('div', 'ps-warn', 'Pay \u20B9' + ins.amount + ' exactly, with the paise. This exact amount is reserved only for you. If you change it, your payment cannot be matched to this deposit.'));
+      b.appendChild(sheetQr(ins.qrPayload));
+      b.appendChild(el('div', 'ps-hint', 'Scan with any UPI app. The amount is filled in for you.'));
+      b.appendChild(sheetField('Amount', '\u20B9' + ins.amount, ins.amount));
+      b.appendChild(sheetField('UPI ID', ins.upiId, ins.upiId));
+      if (ins.payeeName) b.appendChild(sheetField('Payee name', ins.payeeName));
+      var a = document.createElement('a'); a.className = 'btn-primary btn-wide ps-link'; a.textContent = 'Pay with UPI app'; a.href = ins.link; b.appendChild(a);
+      if (pending) b.appendChild(sheetTimer('Pay within'));
+      b.appendChild(pending
+        ? sheetStatus('Waiting for your payment', 'After you pay, enter your UTR below. An admin confirms it against the bank record, usually within a few minutes. You will get a Telegram message.')
+        : sheetStatus('Under verification', us.message || ''));
+      if (pending) {
+        var inp = el('div', 'ps-inp'), ui = el('input'); ui.type = 'text'; ui.id = 'psRefInput'; ui.maxLength = 40; ui.autocomplete = 'off'; ui.spellcheck = false; ui.placeholder = 'Enter UTR / transaction ID'; inp.appendChild(ui); b.appendChild(inp);
+        var ub = el('button', 'btn-primary btn-wide', 'Submit UTR'); ub.type = 'button'; ub.id = 'psSubmit'; ub.style.marginTop = '12px';
+        var um = el('div', 'msg'); um.id = 'psMsg'; um.hidden = true;
+        ub.addEventListener('click', function(){ submitReference(dep, ui, ub, um); });
+        b.appendChild(ub); b.appendChild(um);
+      }
+      b.appendChild(sheetUpload(dep));
+    } else {
+      // ---- USDT BEP20 ----
+      var head = el('div', 'ps-usdt-head'); head.appendChild(el('div', 'ps-usdt-ico', '\u20AE')); head.appendChild(el('b', '', 'USDT')); head.appendChild(el('span', 'ps-net', 'BEP20 Network')); b.appendChild(head);
+      var w = el('div', 'ps-warn violet'), wt = el('div');
+      wt.appendChild(document.createTextNode('Send exactly ')); wt.appendChild(el('b', '', ins.usdtAmount + ' USDT')); wt.appendChild(document.createTextNode(' on '));
+      wt.appendChild(el('b', '', 'BEP20 only')); wt.appendChild(document.createTextNode(', '));
+      wt.appendChild(el('b', '', 'after this page opened')); wt.appendChild(document.createTextNode(' and before the timer ends. Then paste the TXID below to verify.'));
+      w.appendChild(wt); b.appendChild(w);
+      var ord = el('div', 'ps-order'); ord.appendChild(document.createTextNode('Order No.: ')); var ob = el('b', '', '#' + dep.reference); ob.id = 'psRef'; ord.appendChild(ob);
+      var oc = el('button', 'ps-copy', 'Copy'); oc.type = 'button'; oc.addEventListener('click', function(){ copyText(dep.reference, 'Order number'); }); ord.appendChild(oc); b.appendChild(ord);
+      var card = el('div', 'ps-usdtcard'); card.appendChild(el('small', '', 'USDT-BEP20'));
+      var line = el('div', 'ps-amtline'); line.appendChild(el('b', '', ins.usdtAmount)); line.appendChild(el('span', '', 'USDT'));
+      var ac = el('button', 'ps-copy', 'Copy'); ac.type = 'button'; ac.addEventListener('click', function(){ copyText(ins.usdtAmount, 'Amount'); }); line.appendChild(ac); card.appendChild(line);
+      card.appendChild(el('small', '', 'Recipient\u2019s wallet address:'));
+      card.appendChild(sheetQr(ins.qrPayload));
+      card.appendChild(sheetField('Wallet address (BNB Smart Chain)', ins.wallet, ins.wallet, true));
+      b.appendChild(card);
+      if (pending) b.appendChild(sheetTimer('Expiration time'));
+      var st = pending ? sheetStatus('Waiting for payment', 'Send the exact amount, then paste your TXID. Verification is automatic.') : sheetStatus('Verifying on the blockchain', us.message || '');
+      st.id = 'psStatus'; b.appendChild(st);
+      b.appendChild(el('div', 'ps-get-line', 'You will receive \u20B9' + formatINR(Number(ins.youGet))));
+      if (pending) {
+        var ir = el('div', 'ps-inp'), ti = el('input'); ti.type = 'text'; ti.id = 'psRefInput'; ti.maxLength = 80; ti.autocomplete = 'off'; ti.spellcheck = false; ti.placeholder = 'Paste your TXID (Transaction Hash)';
+        ti.setAttribute('autocapitalize', 'off'); ir.appendChild(ti);
+        var pb = el('button', 'ps-paste', 'Paste'); pb.type = 'button'; pb.id = 'psPaste';
+        pb.addEventListener('click', function(){
+          if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function(t){ ti.value = String(t).trim(); }).catch(function(){ toast('Paste was blocked. Long-press the field to paste.', 'err'); });
+          else toast('Long-press the field to paste.', 'err');
+        });
+        ir.appendChild(pb); b.appendChild(ir);
+        var vb = el('button', 'btn-primary btn-wide', 'Verify payment'); vb.type = 'button'; vb.id = 'psSubmit'; vb.style.marginTop = '12px';
+        var vm = el('div', 'msg'); vm.id = 'psMsg'; vm.hidden = true;
+        vb.addEventListener('click', function(){ submitReference(dep, ti, vb, vm); });
+        b.appendChild(vb); b.appendChild(vm);
+        b.appendChild(el('div', 'ps-note', 'Pay first, then paste the TXID and tap Verify payment. After the timer ends, new payments can no longer be matched.'));
+      }
+      b.appendChild(sheetUpload(dep));
     }
-
-    if (open) {
-      var up = panel('PAYMENT SCREENSHOT (OPTIONAL)', 'JPG, PNG or WebP, up to 3 MB. A screenshot helps the admin, but it never approves a payment by itself.');
-      var fi = el('input', 'field pay-inp'); fi.type = 'file'; fi.accept = 'image/jpeg,image/png,image/webp';
-      var ub = el('button', 'btn-primary btn-wide', 'UPLOAD SCREENSHOT'); ub.type = 'button';
-      var um = el('div', 'msg'); um.hidden = true;
-      ub.addEventListener('click', function(){
-        var f = fi.files && fi.files[0];
-        if (!f) { setMsg(um, 'Choose an image first.', 'err'); return; }
-        if (['image/jpeg', 'image/png', 'image/webp'].indexOf(f.type) < 0) { setMsg(um, 'Only JPG, PNG or WebP images are allowed.', 'err'); return; }
-        if (f.size > 3 * 1024 * 1024) { setMsg(um, 'File is too large (max 3 MB).', 'err'); return; }
-        ub.disabled = true; ub.textContent = 'UPLOADING...'; um.hidden = true;
-        fetch('/api/payments/deposits/' + encodeURIComponent(dep.id) + '/proof', { method: 'POST', headers: { 'X-Telegram-Init-Data': tg ? tg.initData : '', 'Content-Type': f.type }, body: f })
-          .then(function(res){ return res.json().then(function(d){ if (!res.ok) throw new Error(d.error || 'Upload failed'); return d; }, function(){ throw new Error('Upload failed'); }); })
-          .then(function(d){ setMsg(um, 'Screenshot uploaded (' + d.proofCount + '/3).', 'ok'); fi.value = ''; })
-          .catch(function(e){ setMsg(um, friendlyError(e), 'err'); })
-          .then(function(){ ub.disabled = false; ub.textContent = 'UPLOAD SCREENSHOT'; });
-      });
-      up.appendChild(fi); up.appendChild(ub); up.appendChild(um);
-      box.appendChild(up);
-    }
-
-    if (dep.status === 'verifying') {
-      var rb = el('button', 'btn-primary btn-wide', 'CHECK STATUS'); rb.type = 'button';
-      rb.addEventListener('click', function(){
-        rb.disabled = true;
-        var call = isUsdt ? api('/api/payments/deposits/' + encodeURIComponent(dep.id) + '/recheck', { method: 'POST' }) : api('/api/payments/deposits/' + encodeURIComponent(dep.id));
-        call.then(function(d){ showDeposit(d.deposit); if (d.deposit.status === 'completed') loadWallet(); })
-          .catch(function(e){ toast(friendlyError(e), 'err'); rb.disabled = false; });
-      });
-      box.appendChild(rb);
-    }
+    b.appendChild(sheetFooter());
   }
 
   // ---------- Admin: payments ----------
@@ -2156,10 +2518,22 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
       f.appendChild(b);
     });
     loadAdminList();
+    loadAdminSummary();
+    payPollTimer = setInterval(function(){ loadAdminList(true); loadAdminSummary(); }, 10000);      // live monitoring
   }
-  function loadAdminList(){
+  function loadAdminSummary(){
+    api('/api/admin/payments/summary').then(function(d){
+      var c = d.summary.counts, box = document.getElementById('adPaySum'); box.textContent = '';
+      [['Pending', c.pending], ['Verifying', c.verifying], ['Approved', c.approved], ['Rejected', c.rejected]].forEach(function(x){
+        var r = el('div', 'sum-row'); r.appendChild(el('span', '', x[0])); r.appendChild(el('b', '', String(x[1]))); box.appendChild(r);
+      });
+      var t = el('div', 'sum-row tot'); t.appendChild(el('span', '', 'Credited in the last 24 hours')); t.appendChild(el('b', '', '\u20B9' + formatINR(d.summary.credited24h) + ' (' + d.summary.credited24hCount + ')')); box.appendChild(t);
+      box.hidden = false;
+    }).catch(function(){});
+  }
+  function loadAdminList(quiet){
     var list = document.getElementById('adPayList');
-    list.textContent = ''; list.appendChild(emptyBox('Loading', 'Please wait...'));
+    if (!quiet) { list.textContent = ''; list.appendChild(emptyBox('Loading', 'Please wait...')); }
     var qs = '?limit=50' + (adState.status ? '&status=' + adState.status : '') + (adState.q ? '&q=' + encodeURIComponent(adState.q) : '');
     api('/api/admin/payments' + qs).then(function(d){
       list.textContent = '';
@@ -2168,7 +2542,7 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
         var row = el('button', 'row pay-row'); row.type = 'button';
         var ico = el('div', 'row-ico ico-' + x.status); ico.appendChild(svgIcon(ICON[x.status] || ICON.pending)); row.appendChild(ico);
         var main = el('div', 'row-main');
-        main.appendChild(el('div', 'row-title', '#' + x.id + ' \u00B7 ' + (METHOD_LABEL[x.method] || x.method)));
+        main.appendChild(el('div', 'row-title', '#' + x.id + ' \u00B7 ' + (METHOD_LABEL[x.method] || x.method) + (x.payAmount ? ' \u00B7 pay \u20B9' + x.payAmount.toFixed(2) : '')));
         main.appendChild(el('div', 'row-date', (x.user.username ? '@' + x.user.username + ' \u00B7 ' : '') + x.telegramId));
         main.appendChild(el('div', 'row-note', formatDate(x.createdAt)));
         row.appendChild(main);
@@ -2214,7 +2588,9 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
     head.appendChild(kvRow('Telegram ID', d.telegramId, d.telegramId));
     if (d.user.balance !== null) head.appendChild(kvRow('Current balance', '\u20B9' + formatINR(d.user.balance)));
     head.appendChild(kvRow('Method', METHOD_LABEL[d.method] || d.method));
-    head.appendChild(kvRow('Requested', '\u20B9' + formatINR(d.amount)));
+    head.appendChild(kvRow('Requested (credited)', '\u20B9' + formatINR(d.amount)));
+    if (d.payAmount) head.appendChild(kvRow('Exact pay amount', '\u20B9' + d.payAmount.toFixed(2), d.payAmount.toFixed(2)));
+    if (d.expiresAt) head.appendChild(kvRow('Payment window ends', formatDate(d.expiresAt)));
     if (isUsdt && d.expectedUsdt) head.appendChild(kvRow('Expected USDT', d.expectedUsdt));
     if (d.receivedAmount !== null) head.appendChild(kvRow('Received', d.receivedAmount + (isUsdt ? ' USDT' : ' INR')));
     if (d.refValue) head.appendChild(kvRow(isUsdt ? 'TXID' : 'UTR', d.refValue, d.refValue, true));
@@ -2254,7 +2630,7 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
       var fail = function(e, btn){ setMsg(msg, friendlyError(e), 'err'); if (btn) btn.disabled = false; };
       if (d.status === 'verifying') {
         var recv = null, note = el('input', 'field pay-inp'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Internal note (optional)';
-        if (!isUsdt) { recv = el('input', 'field pay-inp'); recv.type = 'text'; recv.inputMode = 'decimal'; recv.maxLength = 12; recv.placeholder = 'Amount seen in bank (optional check, must be \u20B9' + d.amount + ')'; ap.appendChild(recv); }
+        if (!isUsdt) { recv = el('input', 'field pay-inp'); recv.type = 'text'; recv.inputMode = 'decimal'; recv.maxLength = 12; recv.placeholder = 'Amount seen in bank (optional check, must be \u20B9' + (d.payAmount ? d.payAmount.toFixed(2) : d.amount) + ')'; ap.appendChild(recv); }
         ap.appendChild(note);
         var ab = el('button', 'btn-primary btn-green btn-wide', isUsdt ? 'APPROVE (VERIFIES ON-CHAIN)' : 'APPROVE AND ADD BALANCE'); ab.type = 'button';
         ab.addEventListener('click', function(){
