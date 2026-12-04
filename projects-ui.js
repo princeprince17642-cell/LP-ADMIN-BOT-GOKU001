@@ -246,8 +246,8 @@
   }
 
   function loadCfg() {
-    if (cfg) return Promise.resolve(cfg);
-    return api('/api/projects/config').then(function (c) { cfg = c; return c; }, function () { cfg = { turnstileAvailable: false }; return cfg; });
+    // fetched fresh every time the form opens: the wallet balance changes after deposits / purchases
+    return api('/api/projects/config').then(function (c) { cfg = c; return c; }, function () { cfg = cfg || { turnstileAvailable: false }; return cfg; });
   }
   function loadTemplates() {
     return fetch('/api/landing/templates').then(function (r) { return r.json(); }).then(function (d) { if (d && d.templates && d.templates.length) TEMPLATES = d.templates; }).catch(function () {});
@@ -276,6 +276,11 @@
     }).join('');
 
     var h = '';
+    var price = cfg && cfg.price ? Number(cfg.price) : 1499, bal = cfg && cfg.balance !== undefined ? Number(cfg.balance) : null;
+    var broke = !edit && bal !== null && bal < price;
+    if (!edit) h += '<div class="gp-card" style="border-color:' + (broke ? 'rgba(239,68,68,.55)' : 'rgba(250,204,21,.45)') + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="gp-h" style="margin:0">PRICE</div><div class="gp-sub" style="margin:2px 0 0">Charged once from your wallet when the page is created.</div></div><b style="font-size:22px">&#8377;' + price.toLocaleString('en-IN') + '</b></div>' +
+      (bal !== null ? '<div class="gp-sub" style="margin:10px 0 0">Your wallet: <b>&#8377;' + bal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</b></div>' : '') +
+      (broke ? '<div class="gp-ok warn" style="margin-top:10px;border-color:rgba(239,68,68,.5)">Not enough balance. Add &#8377;' + (price - bal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.</div>' : '') + '</div>';
     if (!edit) h += '<div class="gp-note">Fill this short form and we create your landing page and the Meta tracking. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted and are never shown again.</div>';
 
     h += '<div class="gp-card"><div class="gp-h">1. DESIGN</div><div class="gp-sub">' + (edit ? 'You can switch the design.' : 'Your selected design is already chosen. You can change it here.') + '</div><div class="gp-tpls" id="gp-tpl">' + tplHtml + '</div><div class="gp-err" data-err="templateKey"></div></div>';
@@ -312,7 +317,8 @@
     if (cfg && cfg.turnstileAvailable) h += '<div class="gp-card"><div class="gp-h">PROTECTION</div><label class="gp-check"><input type="checkbox" id="gp-ts"' + (edit && p.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label></div>';
 
     h += '<div class="gp-err" id="gp-top-err" style="margin:0 0 10px;font-size:13.5px"></div>';
-    h += '<button type="button" class="gp-btn gold wide" id="gp-submit">' + (edit ? 'SAVE CHANGES' : 'CREATE LANDING PAGE') + '</button>';
+    h += '<button type="button" class="gp-btn gold wide" id="gp-submit">' + (edit ? 'SAVE CHANGES' : (broke ? 'NOT ENOUGH BALANCE' : 'CREATE LANDING PAGE - \u20B9' + price.toLocaleString('en-IN'))) + '</button>';
+    if (broke) h = h.replace('id="gp-submit"', 'id="gp-submit" disabled style="opacity:.55"');
     body.innerHTML = h;
 
     body.querySelectorAll('[data-tpl]').forEach(function (b) {
@@ -444,6 +450,7 @@
       else if (edit && dropLogo) step = api('/api/projects/' + id + '/logo', { method: 'DELETE' }).catch(function () { warn = 'Saved, but the logo could not be removed.'; });
       return step.then(function () { return id; });
     }).then(function (id) {
+      if (!edit) { try { window.dispatchEvent(new CustomEvent('gdx-wallet-changed')); } catch (e2) { /* ignore */ } }
       toast(edit ? 'Changes saved. The public page is updated.' : 'Your landing page is ready!', 'ok');
       if (warn) setTimeout(function () { toast(warn, 'err'); }, 1200);
       goDetail(id, !edit);

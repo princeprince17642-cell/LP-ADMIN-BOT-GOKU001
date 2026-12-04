@@ -2,6 +2,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const { Pool } = require('pg');
 const { LANDING_TEMPLATES, findTemplate, renderLandingTemplate } = require('./landing-templates');
 const projectsModule = require('./projects');
@@ -11,6 +12,17 @@ const { createPaymentsService } = require('./payments-service');
 const { migrate: migratePayments, createPgRepo } = require('./payments-repo-pg');
 const { registerPaymentRoutes } = require('./payments-routes');
 const app = express();
+app.set('trust proxy', 1);          // behind Railway's proxy: req.ip / rate limits / audit logs now see the real visitor, not the proxy
+app.disable('x-powered-by');
+// A single bad request or a stray promise must never take the whole store down.
+process.on('unhandledRejection', (e) => console.error('Unhandled rejection:', e && e.message ? e.message : e));
+process.on('uncaughtException', (e) => console.error('Uncaught exception:', e && e.message ? e.message : e));
+app.use((req, res, next) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.set('Strict-Transport-Security', 'max-age=15552000');
+    next();
+});
 app.use(express.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));   // raw bytes kept for webhook signature checks
 app.use(express.urlencoded({ extended: true }));
 
@@ -40,7 +52,12 @@ if (DATABASE_URL) {
     const useSsl = !DATABASE_URL.includes('railway.internal') && !DATABASE_URL.includes('localhost');
     pool = new Pool({
         connectionString: DATABASE_URL,
-        ssl: useSsl ? { rejectUnauthorized: false } : false
+        ssl: useSsl ? { rejectUnauthorized: false } : false,
+        max: 20,
+        idleTimeoutMillis: 30000,
+        connectionTimeoutMillis: 10000,     // fail fast instead of hanging when the DB is busy
+        statement_timeout: 20000,           // one stuck query can never freeze the app
+        keepAlive: true
     });
     pool.on('error', (err) => console.error('Database pool error:', err.message));
 } else {
@@ -250,10 +267,13 @@ function normalizeCode(value) {
     return CODE_PATTERN.test(code) ? code : '';
 }
 
-// Simple in-memory limiter: max 8 gift code attempts per user per minute.
+// In-memory limiter: max 8 gift code attempts per user per minute, and a 1-hour lock after 15 WRONG codes (stops code guessing).
 const claimAttempts = new Map();
+const claimFails = new Map();
 function isClaimRateLimited(userId) {
     const now = Date.now();
+    const f = claimFails.get(userId);
+    if (f && f.until && f.until > now) return true;
     const recent = (claimAttempts.get(userId) || []).filter(t => now - t < 60000);
     if (recent.length >= 8) {
         claimAttempts.set(userId, recent);
@@ -263,6 +283,18 @@ function isClaimRateLimited(userId) {
     claimAttempts.set(userId, recent);
     return false;
 }
+function noteBadClaim(userId) {
+    const now = Date.now();
+    const f = claimFails.get(userId) || { hits: [], until: 0 };
+    f.hits = f.hits.filter(t => now - t < 3600000); f.hits.push(now);
+    if (f.hits.length >= 15) { f.until = now + 3600000; f.hits = []; }
+    claimFails.set(userId, f);
+}
+setInterval(() => {   // keep memory small: forget old entries
+    const now = Date.now();
+    for (const [k, v] of claimAttempts) { const r = v.filter(t => now - t < 60000); if (r.length) claimAttempts.set(k, r); else claimAttempts.delete(k); }
+    for (const [k, v] of claimFails) { if ((!v.until || v.until < now) && !v.hits.some(t => now - t < 3600000)) claimFails.delete(k); }
+}, 5 * 60 * 1000).unref();
 
 function orderCode(id) {
     return 'GDX-' + String(id).padStart(6, '0');
@@ -398,9 +430,31 @@ app.use((req, res, next) => {
     next();
 });
 
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
-});
+// Static files are read once, compressed once (brotli + gzip) and served from memory with an ETag (304 = nothing re-downloaded).
+const staticCache = new Map();
+function sendStatic(req, res, file, type) {
+    let e = staticCache.get(file);
+    const full = path.join(__dirname, file);
+    let mtime = 0;
+    try { mtime = fs.statSync(full).mtimeMs; } catch (err) { return res.status(404).end(); }
+    if (!e || e.mtime !== mtime) {
+        const raw = fs.readFileSync(full);
+        e = {
+            mtime, raw,
+            br: zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }),
+            gz: zlib.gzipSync(raw, { level: 9 }),
+            etag: '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 20) + '"'
+        };
+        staticCache.set(file, e);
+    }
+    res.set({ 'Content-Type': type, 'ETag': e.etag, 'Cache-Control': 'no-cache', 'Vary': 'Accept-Encoding' });
+    if (req.headers['if-none-match'] === e.etag) return res.status(304).end();
+    const ae = String(req.headers['accept-encoding'] || '');
+    if (/\bbr\b/.test(ae)) { res.set('Content-Encoding', 'br'); return res.end(e.br); }
+    if (/\bgzip\b/.test(ae)) { res.set('Content-Encoding', 'gzip'); return res.end(e.gz); }
+    res.end(e.raw);
+}
+app.get('/', (req, res) => sendStatic(req, res, 'index.html', 'text/html; charset=utf-8'));
 
 // Official GDX logo (file "logo.png" in the repository root)
 app.get('/logo.png', (req, res) => {
@@ -811,7 +865,7 @@ app.post('/api/gift-code/claim', requireTelegramAuth, async (req, res) => {
              FROM gift_codes WHERE code = $1 FOR UPDATE`,
             [code]
         );
-        if (!found.rows.length) return await fail(404, 'Invalid gift code.');
+        if (!found.rows.length) { noteBadClaim(uid); return await fail(404, 'Invalid gift code.'); }
 
         const gift = found.rows[0];
         if (!gift.is_active) return await fail(400, 'This gift code is no longer active.');
@@ -899,12 +953,13 @@ app.post('/api/admin/gift-codes', requireTelegramAuth, requireAdmin, async (req,
 
 // ---------- Existing client / bot features (unchanged) ----------
 
-app.post('/api/create-client', async (req, res) => {
+app.post('/api/create-client', requireTelegramAuth, requireAdmin, async (req, res) => {
     const { clientName, slug, botUsername, botApiToken, pixelId, accessToken, channelLink, imageUrl, rootDomain } = req.body;
     const clients = getClients();
 
     const cleanSlug = (slug || 'page').toLowerCase().replace(/[^a-z0-9]/g, '');
-    const newId = 'client_' + Date.now();
+    const newId = 'client_' + crypto.randomBytes(8).toString('hex');
+    const hookSecret = crypto.randomBytes(24).toString('hex');
 
     const newClient = {
         id: newId,
@@ -915,7 +970,8 @@ app.post('/api/create-client', async (req, res) => {
         pixelId: pixelId || '',
         accessToken: accessToken || '',
         channelLink: channelLink || '',
-        imageUrl: imageUrl || 'https://i.imgur.com/7k123ab.png'
+        imageUrl: imageUrl || 'https://i.imgur.com/7k123ab.png',
+        webhookSecret: hookSecret
     };
 
     clients.push(newClient);
@@ -924,7 +980,7 @@ app.post('/api/create-client', async (req, res) => {
     if (botApiToken) {
         try {
             const webhookUrl = `https://${req.get('host')}/api/telegram-webhook/${newId}`;
-            await fetch(`https://api.telegram.org/bot${botApiToken}/setWebhook?url=${encodeURIComponent(webhookUrl)}`);
+            await fetch(`https://api.telegram.org/bot${botApiToken}/setWebhook?url=${encodeURIComponent(webhookUrl)}&secret_token=${hookSecret}`);
         } catch (err) {
             console.error("Webhook setup failed:", err);
         }
@@ -986,6 +1042,10 @@ app.post('/api/telegram-webhook/:id', async (req, res) => {
         if (!client || !client.pixelId || !client.accessToken) {
             return res.status(404).json({ error: "Client or Tracking config not found" });
         }
+        // Only Telegram may call this: clients created now carry a secret that Telegram echoes back in a header.
+        if (client.webhookSecret && !startMessage.secretMatches(req.get('X-Telegram-Bot-Api-Secret-Token'), client.webhookSecret)) {
+            return res.status(403).json({ error: "Forbidden" });
+        }
 
         const update = req.body;
         const event = update.chat_join_request;
@@ -1018,7 +1078,15 @@ app.post('/api/telegram-webhook/:id', async (req, res) => {
     }
 });
 
-function getLandingPageHTML(client) {
+function escHtml(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function safeHttpUrl(v) { const u = String(v || ''); return /^https?:\/\/[^\s"'<>]+$/i.test(u) ? u : '#'; }
+function getLandingPageHTML(client0) {
+    const client = Object.assign({}, client0, {
+        clientName: escHtml(client0.clientName),
+        pixelId: String(client0.pixelId || '').replace(/[^0-9]/g, ''),
+        imageUrl: escHtml(safeHttpUrl(client0.imageUrl)),
+        channelLink: escHtml(safeHttpUrl(client0.channelLink))
+    });
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1071,6 +1139,7 @@ const projects = projectsModule.setup(app, {
     requireTelegramAuth,
     ensureUser: (u) => ensureUser(pool, u),
     findTemplate,
+    sendStatic,
     baseUrl: 'https://' + RAILWAY_DOMAIN,
     mainBotToken: BOT_TOKEN
 });
@@ -1090,6 +1159,15 @@ registerPaymentRoutes(app, {
     isReady: () => !!pool && dbReady && paymentsReady,
     maxProofBytes: payCore.loadConfig(process.env).proofMaxBytes,
     log: (evt, detail) => console.log(JSON.stringify({ evt, detail }))
+});
+
+// Clean JSON errors (bad JSON body, oversized body...) instead of an HTML stack trace.
+app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'Not found' }));
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err && (err.status || err.statusCode) >= 400 && (err.status || err.statusCode) < 600 ? (err.status || err.statusCode) : 500;
+    if (status >= 500) console.error('Server error:', err && err.message);
+    res.status(status).json({ ok: false, error: status === 413 ? 'Request too large.' : status === 400 ? 'Bad request.' : 'Server error.' });
 });
 
 const PORT = process.env.PORT || 3000;

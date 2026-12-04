@@ -658,6 +658,21 @@ a.btn-primary{display:block;text-align:center;text-decoration:none}
 .ps-up input[type=file]{width:100%;font-size:12px;color:var(--text)}
 .ps-up button{margin-top:10px}
 a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decoration:none}
+/* ===== PERFORMANCE PATCH: same look, much lighter to paint (no live blur over scrolling content, no per-frame shadow animation) ===== */
+header,nav,.selpanel,.toast,.m-top,.m-bottom,.ps-overlay{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+header{background:rgba(8,10,24,.97)!important}
+nav{background:rgba(10,13,30,.97)!important}
+.selpanel{background:rgba(11,17,32,.98)!important}
+.toast{background:rgba(14,18,40,.98)!important}
+.m-top,.m-bottom{background:rgba(10,13,30,.98)!important}
+.ps-overlay{background:rgba(3,4,12,.84)!important}
+.glow-btn,.glow-btn.gold,.glow-btn.ghost{animation:none!important}
+.glow-btn::after{animation:none!important;display:none!important}
+header,nav{transform:translateZ(0);will-change:transform}
+body{overscroll-behavior-y:none}
+button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:manipulation}
+.ocard,.dcard,#ordList>*{content-visibility:auto;contain-intrinsic-size:auto 110px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
@@ -1915,6 +1930,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     });
   }
 
+  window.addEventListener('gdx-wallet-changed', function(){ try { loadWallet(); } catch (e) { /* ignore */ } });
   function loadWallet(){
     return api('/api/wallet').then(function(data){
       var w = data.wallet;

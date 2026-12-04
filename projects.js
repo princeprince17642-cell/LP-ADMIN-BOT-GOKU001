@@ -25,6 +25,7 @@ const LEFT_WINDOW_MIN = Math.max(LINK_TTL_MIN + 1, Math.min(1440, parseInt(proce
 const MULTI_PAGE_PER_CHANNEL = process.env.ALLOW_MULTI_PAGE_PER_CHANNEL === '1';
 const LOGO_MAX_BYTES = 1024 * 1024;   // uploaded channel logo: 1 MB, PNG / JPEG / WebP only
 const MAX_PROJECTS_PER_USER = 20;
+const LANDING_PAGE_PRICE = 1499;   // INR, fixed. Charged from the wallet inside the same database transaction that creates the page.
 const MIN_VISIT_AGE_MS = 1000;     // a real person needs at least ~1s on the page
 const LIMIT_LINKS_PER_IP = 20;     // invite links per IP per 10 minutes
 const LIMIT_VISITS_PER_IP = 150;   // page views per IP per 10 minutes
@@ -366,6 +367,19 @@ function shapeAnalytics(raw) {
     };
 }
 
+// Shared INSERT so the same statement runs either on the pool or inside a transaction client.
+function insertProjectRow(exec, p) {
+    return exec.query(
+        `INSERT INTO projects (public_id, owner_telegram_id, status, template_key, theme, content, channel_name, headline,
+                button_text, image_url, pixel_id, capi_token_enc, test_event_code, bot_token_enc, bot_id, bot_username,
+                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, validated_at)
+             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
+             RETURNING *`,
+        [p.publicId, p.ownerId, p.templateKey, JSON.stringify(p.theme), JSON.stringify(p.content), p.channelName, p.headline,
+             p.buttonText, p.imageUrl, p.pixelId, p.capiTokenEnc, p.testEventCode, p.botTokenEnc, p.botId, p.botUsername,
+             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '']).then(r => r.rows[0] || null);
+}
+
 function createPgStore(getPool) {
     const q = (text, params) => getPool().query(text, params);
     const one = async (text, params) => { const r = await q(text, params); return r.rows[0] || null; };
@@ -444,15 +458,59 @@ function createPgStore(getPool) {
             return one(`SELECT l.mime, l.data FROM project_logos l JOIN projects p ON p.id = l.project_id WHERE p.public_id = $1`, [publicId]);
         },
         async deleteLogo(projectId) { await q(`DELETE FROM project_logos WHERE project_id = $1`, [projectId]); },
-        insertProject: (p) => one(
-            `INSERT INTO projects (public_id, owner_telegram_id, status, template_key, theme, content, channel_name, headline,
-                button_text, image_url, pixel_id, capi_token_enc, test_event_code, bot_token_enc, bot_id, bot_username,
-                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, validated_at)
-             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
-             RETURNING *`,
-            [p.publicId, p.ownerId, p.templateKey, JSON.stringify(p.theme), JSON.stringify(p.content), p.channelName, p.headline,
-             p.buttonText, p.imageUrl, p.pixelId, p.capiTokenEnc, p.testEventCode, p.botTokenEnc, p.botId, p.botUsername,
-             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '']),
+        insertProject: (p) => insertProjectRow({ query: q }, p),
+        async getBalance(ownerId) {
+            const r = await one(`SELECT balance FROM users WHERE telegram_id = $1`, [ownerId]);
+            return r ? Number(r.balance) : 0;
+        },
+        // Creates the page AND charges the wallet in ONE transaction. The user row is locked, so two parallel requests can never
+        // both spend the same money. If anything fails, nothing is charged and nothing is created.
+        async createPaidProject(p, price, serviceName) {
+            const db = await getPool().connect();
+            try {
+                await db.query('BEGIN');
+                const u = await db.query(`SELECT balance FROM users WHERE telegram_id = $1 FOR UPDATE`, [p.ownerId]);
+                const bal = u.rows.length ? Number(u.rows[0].balance) : 0;
+                if (bal < price) { await db.query('ROLLBACK'); return { insufficient: true, balance: bal }; }
+                const row = await insertProjectRow(db, p);
+                const upd = await db.query(`UPDATE users SET balance = balance - $1, updated_at = NOW() WHERE telegram_id = $2 AND balance >= $1 RETURNING balance`, [price, p.ownerId]);
+                if (!upd.rows.length) { await db.query('ROLLBACK'); return { insufficient: true, balance: bal }; }
+                const ord = await db.query(
+                    `INSERT INTO orders (telegram_id, service_name, amount, status, note, project_id)
+                     VALUES ($1, $2, $3, 'completed', 'Landing page created', $4) RETURNING id`, [p.ownerId, serviceName, price, row.id]);
+                const orderId = ord.rows[0].id;
+                await db.query(
+                    `INSERT INTO transactions (telegram_id, type, amount, status, balance_after, note, order_id)
+                     VALUES ($1, 'purchase', $2, 'completed', $3, $4, $5)`,
+                    [p.ownerId, price, upd.rows[0].balance, 'Order GDX-' + String(orderId).padStart(6, '0') + ': ' + serviceName, orderId]);
+                await db.query('COMMIT');
+                return { row, orderId, balance: Number(upd.rows[0].balance) };
+            } catch (e) {
+                try { await db.query('ROLLBACK'); } catch (x) { /* ignore */ }
+                throw e;
+            } finally { db.release(); }
+        },
+        // Compensation when the bot webhook could not be connected after the page was paid for: remove the page, give the money back (once).
+        async refundPaidProject(projectRowId, orderId, ownerId, price, serviceName) {
+            const db = await getPool().connect();
+            try {
+                await db.query('BEGIN');
+                await db.query(`SELECT balance FROM users WHERE telegram_id = $1 FOR UPDATE`, [ownerId]);
+                const o = await db.query(`UPDATE orders SET status = 'refunded', refunded_at = NOW(), updated_at = NOW(), note = 'Refunded: bot could not be connected'
+                                          WHERE id = $1 AND telegram_id = $2 AND refunded_at IS NULL AND status = 'completed' RETURNING id`, [orderId, ownerId]);
+                if (o.rows.length) {
+                    const upd = await db.query(`UPDATE users SET balance = balance + $1, updated_at = NOW() WHERE telegram_id = $2 RETURNING balance`, [price, ownerId]);
+                    await db.query(`INSERT INTO transactions (telegram_id, type, amount, status, balance_after, note, order_id)
+                                    VALUES ($1, 'refund', $2, 'completed', $3, $4, $5)`,
+                        [ownerId, price, upd.rows[0].balance, 'Refund for order GDX-' + String(orderId).padStart(6, '0'), orderId]);
+                }
+                await db.query(`DELETE FROM projects WHERE id = $1`, [projectRowId]);
+                await db.query('COMMIT');
+            } catch (e) {
+                try { await db.query('ROLLBACK'); } catch (x) { /* ignore */ }
+                throw e;
+            } finally { db.release(); }
+        },
         async markWebhook(id) { await q(`UPDATE projects SET webhook_set_at = NOW() WHERE id = $1`, [id]); },
         async deleteById(id) { await q(`DELETE FROM projects WHERE id = $1`, [id]); },
         async updateOwned(publicId, ownerId, patch) {
@@ -780,6 +838,7 @@ function mount(app, ctx) {
     // ----- health + UI file -----
     app.get('/health', (req, res) => res.json({ ok: true, db: !!ctx.isDbReady(), time: new Date().toISOString() }));
     app.get('/projects-ui.js', (req, res) => {
+        if (ctx.sendStatic) return ctx.sendStatic(req, res, 'projects-ui.js', 'application/javascript; charset=utf-8');
         res.set('Cache-Control', 'no-cache');
         res.type('application/javascript');
         res.sendFile(path.join(__dirname, 'projects-ui.js'));
@@ -1016,9 +1075,12 @@ function mount(app, ctx) {
     });
 
     // ----- owner API -----
-    app.get('/api/projects/config', auth, (req, res) => {
-        res.json({ ok: true, encryptionReady: secure.isEncryptionReady(), turnstileAvailable: turnstileReady, maxProjects: MAX_PROJECTS_PER_USER, baseUrl: pageBase });
-    });
+    app.get('/api/projects/config', auth, handle(async (req, res) => {
+        let balance = 0;
+        try { if (ctx.isDbReady()) balance = await store.getBalance(req.tgUser.id); } catch (e) { /* shown as 0, the server re-checks on create */ }
+        res.json({ ok: true, encryptionReady: secure.isEncryptionReady(), turnstileAvailable: turnstileReady, maxProjects: MAX_PROJECTS_PER_USER, baseUrl: pageBase,
+            price: LANDING_PAGE_PRICE, balance });
+    }));
 
     app.post('/api/projects/verify-channel', auth, handle(async (req, res) => {
         const now = Date.now();
@@ -1041,6 +1103,11 @@ function mount(app, ctx) {
         const ownerId = req.tgUser.id;
         if (await store.countOwned(ownerId) >= MAX_PROJECTS_PER_USER) {
             throw new UserError(`You can create up to ${MAX_PROJECTS_PER_USER} projects.`, null, 400);
+        }
+        // Cheap early check (before any call to Telegram/Meta). The REAL check is the locked one inside the payment transaction below.
+        const earlyBalance = await store.getBalance(ownerId);
+        if (earlyBalance < LANDING_PAGE_PRICE) {
+            throw new UserError('Not enough balance. A landing page costs \u20B9' + LANDING_PAGE_PRICE + ' and your wallet has \u20B9' + earlyBalance.toFixed(2) + '. Please add balance first.', null, 402, 'insufficient_balance');
         }
         const botIdFromToken = v.botToken.split(':')[0];
         if (ctx.mainBotId && String(ctx.mainBotId) === botIdFromToken) {
@@ -1067,18 +1134,23 @@ function mount(app, ctx) {
 
         const publicId = secure.randomToken(8);
         const webhookSecret = secure.randomToken(24);
-        let row;
+        let row, orderId, balanceAfter;
+        const serviceName = 'Landing Page - ' + v.channelName;
         try {
-            row = await store.insertProject({
+            const made = await store.createPaidProject({
                 publicId, ownerId, templateKey: v.templateKey, theme: v.theme, content: v.content,
                 channelName: v.channelName, pageName: v.pageName || '', headline: v.headline, buttonText: v.buttonText, imageUrl: v.imageUrl,
                 pixelId: v.pixelId, capiTokenEnc: secure.encrypt(v.capiToken), testEventCode: v.testEventCode,
                 botTokenEnc: secure.encrypt(v.botToken), botId: botIdFromToken, botUsername: check.bot.username,
                 channelId: v.channelId, channelTitle: check.chat.title, webhookSecretHash: sha256(webhookSecret),
                 requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || ''
-            });
+            }, LANDING_PAGE_PRICE, serviceName);
+            if (made.insufficient) {
+                throw new UserError('Not enough balance. A landing page costs \u20B9' + LANDING_PAGE_PRICE + ' and your wallet has \u20B9' + Number(made.balance).toFixed(2) + '. Please add balance first.', null, 402, 'insufficient_balance');
+            }
+            row = made.row; orderId = made.orderId; balanceAfter = made.balance;
         } catch (e) {
-            if (e && e.code === '23505') {      // lost a race with another request: report the constraint that really fired
+            if (e && e.code === '23505') {      // lost a race with another request: report the constraint that really fired (nothing was charged: same transaction)
                 if (/owner_channel/.test(String(e.constraint || ''))) throw new UserError('You already have a landing page for this channel.', 'channelId', 409, 'channel_in_use');
                 if (/bot/.test(String(e.constraint || ''))) throw new UserError('This bot is already connected to another project.', 'botToken', 409, 'bot_in_use');
                 throw new UserError('This landing page already exists.', null, 409);
@@ -1090,16 +1162,14 @@ function mount(app, ctx) {
             await integ.setWebhook(v.botToken, `${baseUrl}/api/tg/${publicId}`, webhookSecret);
             await store.markWebhook(row.id);
         } catch (e) {
-            await store.deleteById(row.id);          // roll back: no half-created project
-            throw new UserError('Could not connect your bot to this page: ' + scrubError(e), 'botToken', 502);
+            try { await store.refundPaidProject(row.id, orderId, ownerId, LANDING_PAGE_PRICE, serviceName); }   // no half-created page and no lost money
+            catch (re) { logJson('refund_after_webhook_failure_failed', { project: publicId, owner: String(ownerId), order: String(orderId), message: scrubError(re) }); }
+            throw new UserError('Could not connect your bot to this page: ' + scrubError(e) + ' You were not charged.', 'botToken', 502);
         }
         await store.addHistory(row.id, 'created', { channel: v.channelName });
-        try {
-            const ord = await store.insertLandingOrder(ownerId, row.id, 'Landing Page - ' + v.channelName);
-            if (ord) await store.addHistory(row.id, 'order_created', { orderId: String(ord.id) });
-        } catch (e) { logJson('order_link_failed', { project: publicId, message: scrubError(e) }); }   // the page itself is already saved
+        await store.addHistory(row.id, 'order_created', { orderId: String(orderId) });
         logJson('project_created', { project: publicId, owner: String(ownerId), template: v.templateKey });
-        res.json({ ok: true, project: serialize(row), pixelVerified: pixel.verified, warning: pixel.warning || undefined });
+        res.json({ ok: true, project: serialize(row), balance: balanceAfter, price: LANDING_PAGE_PRICE, pixelVerified: pixel.verified, warning: pixel.warning || undefined });
     }));
 
     app.get('/api/projects', auth, handle(async (req, res) => {
@@ -1335,6 +1405,7 @@ function setup(app, deps) {
         ensureUser: deps.ensureUser,
         findTemplate: deps.findTemplate,
         isDbReady: deps.isDbReady,
+        sendStatic: deps.sendStatic,
         baseUrl: deps.baseUrl,
         pageBaseUrl: deps.pageBaseUrl || process.env.PUBLIC_BASE_URL || deps.baseUrl,
         mainBotId
@@ -1382,4 +1453,4 @@ function setup(app, deps) {
     };
 }
 
-module.exports = { mapHistory, classifySource, shapeAnalytics, setup, mount, normalizeAttribution, isBotUa, validateProjectInput, clientIp, createPgStore, buildTrackingUrl, pct, sniffImage };
+module.exports = { LANDING_PAGE_PRICE, mapHistory, classifySource, shapeAnalytics, setup, mount, normalizeAttribution, isBotUa, validateProjectInput, clientIp, createPgStore, buildTrackingUrl, pct, sniffImage };
