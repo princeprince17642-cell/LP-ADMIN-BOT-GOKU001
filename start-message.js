@@ -2,7 +2,8 @@
 // Admin-controlled /start message for the main bot.
 //   Admin (ADMIN_TELEGRAM_ID, private chat only) sends the bot any message (text, photo, video, formatted...),
 //   then REPLIES to that message with /set  -> that message becomes the reply everyone gets on /start.
-//   /reset restores the built-in welcome. Everyone else's /start is unchanged (same "Open Dashboard" button is always attached).
+//   /reset restores the built-in welcome. NO button is added automatically to your custom message: only the buttons YOU define
+//   (in /set or /buttons, one "Label | link" per line) are attached. The built-in default welcome (when nothing is set) keeps its Open Dashboard button.
 // Security: admin commands are accepted ONLY when (a) the sender id equals ADMIN_TELEGRAM_ID, (b) it is a private chat, and
 //   (c) the request carries Telegram's webhook secret header (set via setWebhook secret_token) - a forged POST to the webhook URL cannot change anything.
 const crypto = require('crypto');
@@ -21,6 +22,66 @@ function secretMatches(header, expected) {
 function parseCommand(text) {
     const m = /^\/([A-Za-z0-9_]+)(?:@[A-Za-z0-9_]+)?(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     return m ? { name: m[1].toLowerCase(), arg: (m[2] || '').trim() } : null;
+}
+
+// ---- custom buttons -------------------------------------------------------------------------------------------------
+// Admin syntax (one button per line, "&&" puts several buttons on the same row):
+//   Open Store | https://example.com
+//   Channel | t.me/mychannel && Support | @mysupport
+//   Open Dashboard | dashboard          <- opens the Mini App (the old automatic button), only if YOU add it
+// Labels are shown in bold automatically (Telegram cannot bold button text, so bold Unicode letters are used).
+// Start a label with ~ to keep it plain.
+function boldText(str) {
+    let out = '';
+    for (const ch of String(str)) {
+        const c = ch.codePointAt(0);
+        if (c >= 65 && c <= 90) out += String.fromCodePoint(0x1D5D4 + (c - 65));        // A-Z
+        else if (c >= 97 && c <= 122) out += String.fromCodePoint(0x1D5EE + (c - 97));  // a-z
+        else if (c >= 48 && c <= 57) out += String.fromCodePoint(0x1D7EC + (c - 48));   // 0-9
+        else out += ch;
+    }
+    return out;
+}
+function normalizeUrl(raw) {
+    let u = String(raw || '').trim();
+    if (!u) return null;
+    if (/^dashboard$/i.test(u)) return { dashboard: true };
+    if (/^@[A-Za-z0-9_]{4,}$/.test(u)) return { url: 'https://t.me/' + u.slice(1) };
+    if (/^(t\.me|telegram\.me)\//i.test(u)) u = 'https://' + u;
+    if (/^tg:\/\/\S+$/i.test(u)) return { url: u };
+    if (/^https?:\/\/[^\s]+\.[^\s]+$/i.test(u)) return { url: u };
+    return null;
+}
+// -> { rows: [[{text,url|dashboard}]], rest: [non-button lines], errors: [string] }
+function parseButtons(src) {
+    const rows = [], rest = [], errors = [];
+    let count = 0;
+    for (const lineRaw of String(src || '').split(/\r?\n/)) {
+        const line = lineRaw.trim();
+        if (!line) { rest.push(lineRaw); continue; }
+        if (line.indexOf('|') === -1) { rest.push(lineRaw); continue; }
+        const row = [];
+        for (const part of line.split('&&')) {
+            const i = part.lastIndexOf('|');
+            let label = (i === -1 ? '' : part.slice(0, i)).trim();
+            const target = normalizeUrl(i === -1 ? '' : part.slice(i + 1));
+            if (!label || !target) { errors.push(line); row.length = 0; break; }
+            if (label.startsWith('~')) label = label.slice(1).trim();
+            else label = boldText(label.replace(/^\*\*(.+)\*\*$/, '$1'));
+            row.push(Object.assign({ text: label.slice(0, 60) }, target));
+            count++;
+        }
+        if (row.length) rows.push(row.slice(0, 4));
+    }
+    if (count > 24) errors.push('too many buttons (max 24)');
+    return { rows: rows.slice(0, 12), rest, errors };
+}
+function buildMarkup(buttons, webAppUrl) {
+    if (!Array.isArray(buttons) || !buttons.length) return undefined;
+    const kb = buttons.map(row => row.map(b => b.dashboard
+        ? { text: b.text, web_app: { url: webAppUrl } }
+        : { text: b.text, url: b.url }));
+    return { inline_keyboard: kb };
 }
 function dashboardKeyboard(webAppUrl) {
     return { inline_keyboard: [[{ text: '🚀 Open Dashboard', web_app: { url: webAppUrl } }]] };
@@ -42,24 +103,27 @@ function createHandler(deps) {
 
     async function sendDefault(chatId) { await tg('sendMessage', defaultPayload(chatId, webAppUrl)); }
 
+    // Sends the admin's message with ONLY the admin's own buttons (nothing is added automatically). Returns Telegram's response.
     async function sendCustom(chatId, cfg) {
-        const kb = dashboardKeyboard(webAppUrl);
-        let r;
-        if (cfg.kind === 'text') r = await tg('sendMessage', { chat_id: chatId, text: cfg.text, reply_markup: kb });
-        else r = await tg('copyMessage', { chat_id: chatId, from_chat_id: cfg.chatId, message_id: cfg.messageId, reply_markup: kb });
-        return !!(r && r.ok);
+        const kb = buildMarkup(cfg.buttons, webAppUrl);
+        const extra = kb ? { reply_markup: kb } : {};
+        if (cfg.kind === 'text') return tg('sendMessage', Object.assign({ chat_id: chatId, text: cfg.text }, extra));
+        return tg('copyMessage', Object.assign({ chat_id: chatId, from_chat_id: cfg.chatId, message_id: cfg.messageId }, extra));
     }
 
     async function onStart(chatId) {
         let cfg = null;
         try { cfg = await getSetting(SETTING_KEY); } catch (e) { log('start_setting_read_failed', e.message); }
         if (cfg && (cfg.kind === 'text' || cfg.kind === 'copy')) {
-            try { if (await sendCustom(chatId, cfg)) return 'start-custom'; } catch (e) { log('start_custom_failed', e.message); }
+            try { const r = await sendCustom(chatId, cfg); if (r && r.ok) return 'start-custom'; } catch (e) { log('start_custom_failed', e.message); }
             log('start_custom_unavailable_using_default', cfg.kind);   // e.g. the saved source message was deleted
         }
         await sendDefault(chatId);
         return 'start-default';
     }
+
+    const FORMAT_HELP = 'Button format - one button per line:\nOpen Store | https://example.com\nChannel | t.me/mychannel && Support | @mysupport   (two buttons in one row)\nOpen Dashboard | dashboard   (opens the Mini App)';
+    function fail(chatId, r) { return tg('sendMessage', { chat_id: chatId, text: '❌ Telegram rejected it: ' + ((r && r.description) || 'unknown error') + '\nNothing was saved.' }); }
 
     async function onAdmin(m, cmd) {
         const chatId = m.chat.id;
@@ -68,21 +132,60 @@ function createHandler(deps) {
             await tg('sendMessage', { chat_id: chatId, text: '✅ /start message reset to the default welcome.' });
             return 'reset';
         }
-        // /set
+        if (cmd.name === 'nobuttons' || cmd.name === 'buttons') {
+            const cur = await getSetting(SETTING_KEY);
+            if (!cur || (cur.kind !== 'text' && cur.kind !== 'copy')) {
+                await tg('sendMessage', { chat_id: chatId, text: 'First set your /start message (reply to a message with /set), then add buttons.' });
+                return 'buttons-no-message';
+            }
+            let buttons = [];
+            if (cmd.name === 'buttons') {
+                const p = parseButtons(cmd.arg);
+                if (p.errors.length || !p.rows.length) {
+                    await tg('sendMessage', { chat_id: chatId, text: '❌ ' + (p.errors.length ? 'Could not read: ' + p.errors.join(' / ') : 'No buttons found.') + '\n\n' + FORMAT_HELP });
+                    return 'buttons-invalid';
+                }
+                buttons = p.rows;
+            }
+            const next = Object.assign({}, cur, { buttons, savedAt: new Date().toISOString() });
+            const r = await sendCustom(chatId, next);
+            if (!(r && r.ok)) { await fail(chatId, r); return 'buttons-rejected'; }
+            await setSetting(SETTING_KEY, next);
+            await tg('sendMessage', { chat_id: chatId, text: buttons.length ? '✅ Buttons saved (preview above).' : '✅ Buttons removed - /start now sends only your message.' });
+            return buttons.length ? 'buttons-saved' : 'buttons-cleared';
+        }
+        // /set  (reply to a message, or "/set text...", optionally followed by button lines)
         const replied = m.reply_to_message;
         if (replied && replied.message_id) {
-            await setSetting(SETTING_KEY, { kind: 'copy', chatId: replied.chat ? replied.chat.id : chatId, messageId: replied.message_id, savedAt: new Date().toISOString() });
-            await tg('sendMessage', { chat_id: chatId, text: '✅ Saved. This message is now your /start reply (the Open Dashboard button is added automatically). Preview below:' });
-            await sendCustom(chatId, { kind: 'copy', chatId: replied.chat ? replied.chat.id : chatId, messageId: replied.message_id });
+            const p = parseButtons(cmd.arg);
+            if (p.errors.length || p.rest.some(l => l.trim())) {
+                const bad = p.errors.concat(p.rest.filter(l => l.trim()));
+                await tg('sendMessage', { chat_id: chatId, text: '❌ Could not read: ' + bad.join(' / ') + '\n\n' + FORMAT_HELP });
+                return 'set-invalid';
+            }
+            const cfg = { kind: 'copy', chatId: replied.chat ? replied.chat.id : chatId, messageId: replied.message_id, buttons: p.rows, savedAt: new Date().toISOString() };
+            const r = await sendCustom(chatId, cfg);
+            if (!(r && r.ok)) { await fail(chatId, r); return 'set-rejected'; }
+            await setSetting(SETTING_KEY, cfg);
+            await tg('sendMessage', { chat_id: chatId, text: '✅ Saved. This message (preview above) is now your /start reply' + (p.rows.length ? ' with your buttons.' : ' with no buttons. Add some with /buttons.') });
             return 'set-saved';
         }
         if (cmd.arg) {
-            await setSetting(SETTING_KEY, { kind: 'text', text: cmd.arg.slice(0, 4000), savedAt: new Date().toISOString() });
-            await tg('sendMessage', { chat_id: chatId, text: '✅ Saved. Preview below:' });
-            await sendCustom(chatId, { kind: 'text', text: cmd.arg.slice(0, 4000) });
+            const p = parseButtons(cmd.arg);
+            if (p.errors.length) {
+                await tg('sendMessage', { chat_id: chatId, text: '❌ Could not read: ' + p.errors.join(' / ') + '\n\n' + FORMAT_HELP });
+                return 'set-invalid';
+            }
+            const text = p.rest.join('\n').trim().slice(0, 4000);
+            if (!text) { await tg('sendMessage', { chat_id: chatId, text: 'Please also write the message text.' }); return 'set-help'; }
+            const cfg = { kind: 'text', text, buttons: p.rows, savedAt: new Date().toISOString() };
+            const r = await sendCustom(chatId, cfg);
+            if (!(r && r.ok)) { await fail(chatId, r); return 'set-rejected'; }
+            await setSetting(SETTING_KEY, cfg);
+            await tg('sendMessage', { chat_id: chatId, text: '✅ Saved (preview above).' });
             return 'set-saved-text';
         }
-        await tg('sendMessage', { chat_id: chatId, text: 'To change the /start message:\n1) send me the message you want (text, photo, video, formatting all work)\n2) reply to that message with /set\n\nSend /reset to go back to the default welcome.' });
+        await tg('sendMessage', { chat_id: chatId, text: 'To change the /start message:\n1) send me the message you want (text, photo, video, formatting all work)\n2) reply to that message with /set  - add your buttons on the lines after /set\n\n' + FORMAT_HELP + '\n\n/buttons <lines> - change only the buttons\n/nobuttons - remove buttons\n/reset - back to the default welcome' });
         return 'set-help';
     }
 
@@ -92,7 +195,7 @@ function createHandler(deps) {
         const cmd = parseCommand(m.text || m.caption || '');
         if (!cmd) return 'ignored';
         if (cmd.name === 'start') return onStart(m.chat.id);
-        if (cmd.name === 'set' || cmd.name === 'reset') {
+        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons') {
             const isAdmin = adminId && String(m.from.id) === adminId && m.chat.type === 'private';
             if (!isAdmin) return 'ignored';                              // non-admins get no reaction at all
             if (!(ctx && ctx.secretOk)) { log('admin_command_rejected_no_secret', cmd.name); return 'rejected-no-secret'; }
@@ -102,4 +205,4 @@ function createHandler(deps) {
     };
 }
 
-module.exports = { SETTING_KEY, webhookSecret, secretMatches, parseCommand, defaultPayload, dashboardKeyboard, createHandler };
+module.exports = { parseButtons, buildMarkup, boldText, SETTING_KEY, webhookSecret, secretMatches, parseCommand, defaultPayload, dashboardKeyboard, createHandler };
