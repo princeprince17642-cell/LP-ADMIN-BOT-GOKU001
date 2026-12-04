@@ -76,7 +76,7 @@ const DEFAULTS = {
     wallet: '0x427512D7174cb199c29fcFffC5AaeD3d5012aEdd',                  // USDT BEP20 receiving wallet (EIP-55 checksum verified)
     tokenContract: '0x55d398326f99059fF775485246999027B3197955',            // official BSC-USD (USDT) on BNB Smart Chain
     usdtInrRate: '100',                                                     // 1 USDT = Rs 100
-    minInr: 1100, maxInr: 5000                                              // deposit limits in INR (11 - 50 USDT)
+    minInr: 100, maxInr: 5000                                               // deposit limits in INR (1 - 50 USDT)
 };
 const UPI_ID_RE = /^[A-Za-z0-9._-]{2,256}@[A-Za-z0-9.-]{2,64}$/;
 const ADDR_RE = /^0x[a-fA-F0-9]{40}$/;
@@ -99,13 +99,14 @@ function loadConfig(env) {
         wallet: s('USDT_BEP20_WALLET_ADDRESS') || DEFAULTS.wallet,
         tokenContract: s('USDT_BEP20_TOKEN_CONTRACT') || DEFAULTS.tokenContract,
         explorerKey: s('BLOCKCHAIN_EXPLORER_API_KEY'),
+        rpcUrl: /^https:\/\/\S+$/i.test(s('BSC_RPC_URL')) ? s('BSC_RPC_URL') : '',      // optional: any BSC JSON-RPC node (free public ones work). Enables automatic USDT verification without a paid explorer key.
         explorerUrl: s('BLOCKCHAIN_EXPLORER_API_URL') || 'https://api.etherscan.io/v2/api',
         chainId: BSC_CHAIN_ID,
         rateScaled: parseRate(s('USDT_INR_RATE') || DEFAULTS.usdtInrRate),
         decimals: intEnv(s('USDT_BEP20_DECIMALS'), 18, 6, 18),
         minConfirmations: intEnv(s('BEP20_MIN_CONFIRMATIONS'), 15, 1, 500),
         toleranceMicro: strToMicro(tolRaw || '0') === null ? 0n : strToMicro(tolRaw || '0'),
-        minInr: intEnv(s('PAY_MIN_INR'), DEFAULTS.minInr, 1, 10000000),      // default Rs 1,100 (old DEPOSIT_MIN_INR / DEPOSIT_MAX_INR are ignored on purpose)
+        minInr: intEnv(s('PAY_MIN_INR'), DEFAULTS.minInr, 1, 10000000),      // default Rs 100 (old DEPOSIT_MIN_INR / DEPOSIT_MAX_INR are ignored on purpose)
         maxInr: intEnv(s('PAY_MAX_INR'), DEFAULTS.maxInr, 1, 10000000),      // default Rs 5,000
         proofMaxBytes: intEnv(s('PAYMENT_PROOF_MAX_BYTES'), 3 * 1024 * 1024, 10240, 5 * 1024 * 1024),
         upiWindowMin: intEnv(s('UPI_PAY_WINDOW_MIN'), 10, 2, 120),
@@ -128,7 +129,7 @@ function configStatus(cfg) {
     if (cfg.minInr > cfg.maxInr) warnings.push('PAY_MIN_INR is larger than PAY_MAX_INR.');
     return {
         upi: { ready: upiMissing.length === 0, missing: upiMissing },
-        usdt_bep20: { ready: usdtMissing.length === 0, missing: usdtMissing, auto: usdtMissing.length === 0 && !!cfg.explorerKey },   // no explorer key = manual admin approval
+        usdt_bep20: { ready: usdtMissing.length === 0, missing: usdtMissing, auto: usdtMissing.length === 0 && !!(cfg.explorerKey || cfg.rpcUrl) },   // neither an explorer key nor a BSC RPC url = manual admin approval
         webhook: { ready: !!cfg.webhookSecret },
         warnings
     };
@@ -200,7 +201,7 @@ function userStatus(dep, cfg) {
         return { code: 'rejected', label: 'Rejected', message: (dep.reject_reason ? 'Reason: ' + dep.reject_reason + '. ' : '') + 'If you already paid, tap CONTACT SUPPORT and share your deposit ID. Otherwise start a new deposit.' };
     }
     if (dep.status === 'verifying') {
-        if (dep.method === 'usdt_bep20' && cfg && !cfg.explorerKey) return { code: 'verifying', label: 'Under Verification', message: 'Your TXID was submitted. An admin will verify it on the blockchain, usually within a few minutes. You will get a Telegram message.' };
+        if (dep.method === 'usdt_bep20' && cfg && !(cfg.explorerKey || cfg.rpcUrl)) return { code: 'verifying', label: 'Under Verification', message: 'Your TXID was submitted. An admin will verify it on the blockchain, usually within a few minutes. You will get a Telegram message.' };
         if (dep.method === 'usdt_bep20') {
             if (av.verdict === 'pending_confirmations') return { code: 'verifying', label: 'Under Verification', message: 'Waiting for network confirmations (' + (av.confirmations || 0) + '/' + (cfg ? cfg.minConfirmations : 15) + '). This updates automatically; no action needed.' };
             if (av.verdict === 'not_found') return { code: 'verifying', label: 'Under Verification', message: 'We cannot see this transaction on BNB Smart Chain yet. We will keep checking. If it stays like this, confirm the hash and network.' };
@@ -222,6 +223,16 @@ async function verifyBep20(opts) {
     const result = (verdict, extra) => Object.assign({ verdict, confirmations: 0, receivedMicro: null }, extra || {});
 
     async function call(params) {
+        if (cfg.rpcUrl) {                                   // plain JSON-RPC node: same three read-only calls, same response shape
+            const rpcParams = { eth_getTransactionReceipt: [params.txhash], eth_blockNumber: [], eth_getBlockByNumber: [params.tag, false] }[params.action];
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 10000);
+            try {
+                const r = await fetchFn(cfg.rpcUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: params.action, params: rpcParams || [] }), signal: ctrl.signal });
+                if (!r.ok) throw new Error('http ' + r.status);
+                return await r.json();
+            } finally { clearTimeout(timer); }
+        }
         const url = new URL(cfg.explorerUrl);
         Object.entries(Object.assign({ chainid: String(cfg.chainId), apikey: cfg.explorerKey }, params)).forEach(([k, v]) => url.searchParams.set(k, v));
         const ctrl = new AbortController();

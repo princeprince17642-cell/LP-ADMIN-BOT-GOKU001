@@ -20,7 +20,17 @@
     { key: "retro-wave", name: "Retro Wave", tagline: "80s synthwave grid and chrome text" },
     { key: "midnight-blue", name: "Midnight Blue", tagline: "Navy night sky with silver shine" },
     { key: "candy-pop", name: "Candy Pop", tagline: "Playful, bright and bubbly" },
-    { key: "mono-bold", name: "Mono Bold", tagline: "Black, white and yellow, loud and clean" }
+    { key: "mono-bold", name: "Mono Bold", tagline: "Black, white and yellow, loud and clean" },
+    { key: "zen-garden", name: "Zen Garden", tagline: "Calm sage green, soft and peaceful" },
+    { key: "blueprint", name: "Blueprint", tagline: "Technical drawing lines on deep blue" },
+    { key: "galaxy-dust", name: "Galaxy Dust", tagline: "Starry deep space with a soft cosmic glow" },
+    { key: "golden-hour", name: "Golden Hour", tagline: "Warm cream and amber, like late sunlight" },
+    { key: "forest-mist", name: "Forest Mist", tagline: "Dark forest green with misty glass cards" },
+    { key: "rose-quartz", name: "Rose Quartz", tagline: "Soft pink and lilac, gentle and elegant" },
+    { key: "matrix-code", name: "Matrix Code", tagline: "Black terminal with green scan lines" },
+    { key: "lava-lamp", name: "Lava Lamp", tagline: "Slow, smooth drifting color blobs" },
+    { key: "newsprint", name: "Newsprint", tagline: "Editorial newspaper look, bold and clean" },
+    { key: "carbon-steel", name: "Carbon Steel", tagline: "Graphite carbon with a hot orange accent" }
   ];
   var FIELD_IDS = { templateKey: 'gp-tpl', pixelId: 'gp-pixel', capiToken: 'gp-capi', testEventCode: 'gp-test', botToken: 'gp-bot', channelId: 'gp-channel',
     channelName: 'gp-name', pageName: 'gp-pagename', channelUrl: 'gp-channelurl', logo: 'gp-logo' };

@@ -1392,7 +1392,17 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     { key: "retro-wave", name: "Retro Wave", tagline: "80s synthwave grid and chrome text" },
     { key: "midnight-blue", name: "Midnight Blue", tagline: "Navy night sky with silver shine" },
     { key: "candy-pop", name: "Candy Pop", tagline: "Playful, bright and bubbly" },
-    { key: "mono-bold", name: "Mono Bold", tagline: "Black, white and yellow, loud and clean" }
+    { key: "mono-bold", name: "Mono Bold", tagline: "Black, white and yellow, loud and clean" },
+    { key: "zen-garden", name: "Zen Garden", tagline: "Calm sage green, soft and peaceful" },
+    { key: "blueprint", name: "Blueprint", tagline: "Technical drawing lines on deep blue" },
+    { key: "galaxy-dust", name: "Galaxy Dust", tagline: "Starry deep space with a soft cosmic glow" },
+    { key: "golden-hour", name: "Golden Hour", tagline: "Warm cream and amber, like late sunlight" },
+    { key: "forest-mist", name: "Forest Mist", tagline: "Dark forest green with misty glass cards" },
+    { key: "rose-quartz", name: "Rose Quartz", tagline: "Soft pink and lilac, gentle and elegant" },
+    { key: "matrix-code", name: "Matrix Code", tagline: "Black terminal with green scan lines" },
+    { key: "lava-lamp", name: "Lava Lamp", tagline: "Slow, smooth drifting color blobs" },
+    { key: "newsprint", name: "Newsprint", tagline: "Editorial newspaper look, bold and clean" },
+    { key: "carbon-steel", name: "Carbon Steel", tagline: "Graphite carbon with a hot orange accent" }
   ];
   var designs = [];
   var modalKey = null;
@@ -1413,7 +1423,17 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
     'retro-wave': ['#f0abfc', 'rgba(240,171,252,0.45)'],
     'midnight-blue': ['#3b82f6', 'rgba(59,130,246,0.45)'],
     'candy-pop': ['#f472b6', 'rgba(244,114,182,0.45)'],
-    'mono-bold': ['#facc15', 'rgba(250,204,21,0.45)']
+    'mono-bold': ['#facc15', 'rgba(250,204,21,0.45)'],
+    'zen-garden': ['#6f9a58', 'rgba(111,154,88,0.45)'],
+    'blueprint': ['#bfe0ff', 'rgba(191,224,255,0.45)'],
+    'galaxy-dust': ['#818cf8', 'rgba(129,140,248,0.45)'],
+    'golden-hour': ['#f59e0b', 'rgba(245,158,11,0.45)'],
+    'forest-mist': ['#34d399', 'rgba(52,211,153,0.45)'],
+    'rose-quartz': ['#ec4899', 'rgba(236,72,153,0.45)'],
+    'matrix-code': ['#22ff77', 'rgba(34,255,119,0.45)'],
+    'lava-lamp': ['#fb7185', 'rgba(251,113,133,0.45)'],
+    'newsprint': ['#c1121f', 'rgba(193,18,31,0.45)'],
+    'carbon-steel': ['#f97316', 'rgba(249,115,22,0.45)']
   };
   function accentOf(key){ return ACCENT[key] || ['#8b5cf6', 'rgba(139,92,246,.4)']; }
 
@@ -2083,7 +2103,7 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   }
 
   // ---------- Add Funds (Deposit page) ----------
-  var PRESETS = { upi: [1100, 1500, 2000, 3000, 4000, 5000], usdt_bep20: [11, 15, 20, 30, 40, 50] };
+  var PRESETS = { upi: [100, 500, 1000, 2000, 3000, 5000], usdt_bep20: [1, 5, 10, 20, 30, 50] };
   var afMsg = document.getElementById('afMsg'), afCreate = document.getElementById('afCreate'), afAmount = document.getElementById('afAmount');
   var afBusy = false;
   function isUsdtMethod(){ return pay.method === 'usdt_bep20'; }
@@ -2377,14 +2397,20 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
   var ADMIN_FILTERS = [['', 'All'], ['pending', 'Pending'], ['verifying', 'Verifying'], ['approved', 'Approved'], ['rejected', 'Rejected']];
   var AD_CHIP = { completed: 'completed', failed: 'failed', pending: 'pending', verifying: 'verifying' };
 
+  var adminUsdtAuto = false;
   function loadAdminPayStatus(){
     var node = document.getElementById('adminPayWarn');
     api('/api/admin/payments/config-status').then(function(d){
-      var st = d.status, lines = [];
-      if (!st.upi.ready) lines.push('UPI is disabled. Missing: ' + st.upi.missing.join(', '));
-      if (!st.usdt_bep20.ready) lines.push('USDT BEP20 is disabled. Missing: ' + st.usdt_bep20.missing.join(', '));
-      (st.warnings || []).forEach(function(w){ lines.push(w); });
-      node.textContent = lines.join('\n'); node.hidden = !lines.length;
+      var st = d.status, problems = [], info = [];
+      adminUsdtAuto = !!(st.usdt_bep20 && st.usdt_bep20.auto);
+      if (!st.upi.ready) problems.push('UPI is disabled. Missing: ' + st.upi.missing.join(', '));
+      else info.push('UPI: MANUAL approval. Check the UTR and amount in your bank app, then press Approve.');
+      if (!st.usdt_bep20.ready) problems.push('USDT BEP20 is disabled. Missing: ' + st.usdt_bep20.missing.join(', '));
+      else info.push(adminUsdtAuto ? 'USDT BEP20: AUTOMATIC approval is ON (verified on the blockchain).' : 'USDT BEP20: MANUAL approval (no blockchain explorer key on the server). Check BscScan, then press Approve.');
+      (st.warnings || []).forEach(function(w){ problems.push(w); });
+      node.textContent = problems.concat(info).join('\n');
+      node.className = 'msg pay-pre ' + (problems.length ? 'err' : 'info');
+      node.hidden = false;
     }).catch(function(){});
   }
   document.getElementById('adminPayOpen').addEventListener('click', openAdminPay);
@@ -2507,20 +2533,37 @@ a.btn-primary.ps-link{display:block;margin-top:14px;text-align:center;text-decor
       var msg = el('div', 'msg'); msg.hidden = true;
       var reload = function(){ openAdminDep(d.id); loadAdminPayStatus(); };
       var fail = function(e, btn){ setMsg(msg, friendlyError(e), 'err'); if (btn) btn.disabled = false; };
-      if (d.status === 'verifying') {
-        var recv = null, note = el('input', 'field pay-inp'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Internal note (optional)';
+      var hasRef = !!d.refValue, onChain = isUsdt && hasRef && adminUsdtAuto;
+      {
+        var recv = null, refIn = null, note = el('input', 'field pay-inp'); note.type = 'text'; note.maxLength = 300; note.placeholder = 'Internal note (optional)';
         if (!isUsdt) { recv = el('input', 'field pay-inp'); recv.type = 'text'; recv.inputMode = 'decimal'; recv.maxLength = 12; recv.placeholder = 'Amount seen in bank (optional check, must be \u20B9' + (d.payAmount ? d.payAmount.toFixed(2) : d.amount) + ')'; ap.appendChild(recv); }
+        if (!hasRef) { refIn = el('input', 'field pay-inp'); refIn.type = 'text'; refIn.maxLength = 80; refIn.autocomplete = 'off'; refIn.placeholder = (isUsdt ? 'TXID from BscScan' : 'UTR from bank statement') + ' (optional, blocks reuse)'; ap.appendChild(refIn); }
         ap.appendChild(note);
-        var ab = el('button', 'btn-primary btn-green btn-wide', isUsdt ? 'APPROVE (VERIFIES ON-CHAIN)' : 'APPROVE AND ADD BALANCE'); ab.type = 'button';
+        var ab = el('button', 'btn-primary btn-green btn-wide', onChain ? 'APPROVE (VERIFIES ON-CHAIN)' : 'APPROVE AND ADD BALANCE'); ab.type = 'button';
         ab.addEventListener('click', function(){
-          confirmAction('Approve \u20B9' + formatINR(d.amount) + ' for user ' + d.telegramId + '?', function(){
+          var typedRef = refIn ? refIn.value.trim() : '';
+          var q = (!hasRef && !typedRef)
+            ? 'The user has not submitted a UTR/TXID and you entered none. Approve \u20B9' + formatINR(d.amount) + ' for user ' + d.telegramId + ' WITHOUT a payment reference?'
+            : 'Approve \u20B9' + formatINR(d.amount) + ' for user ' + d.telegramId + '?';
+          confirmAction(q, function(){
             ab.disabled = true; msg.hidden = true;
-            api('/api/admin/payments/' + encodeURIComponent(d.id) + '/approve', { method: 'POST', body: { receivedAmount: recv ? recv.value.trim() : '', note: note.value.trim() } })
+            api('/api/admin/payments/' + encodeURIComponent(d.id) + '/approve', { method: 'POST', body: { receivedAmount: recv ? recv.value.trim() : '', reference: typedRef, note: note.value.trim() } })
               .then(function(){ toast('Deposit approved', 'ok'); reload(); loadWallet(); }).catch(function(e){ fail(e, ab); });
           });
         });
         ap.appendChild(ab);
-        if (isUsdt) {
+        if (onChain && d.status === 'verifying' && d.autoVerification && d.autoVerification.verdict === 'error') {
+          var fb = el('button', 'btn-primary btn-wide', 'FORCE APPROVE (I CHECKED BSCSCAN)'); fb.type = 'button';
+          fb.addEventListener('click', function(){
+            confirmAction('The automatic checker is down. Only continue if YOU verified this exact transfer on BscScan. Add \u20B9' + formatINR(d.amount) + ' to user ' + d.telegramId + '?', function(){
+              fb.disabled = true; msg.hidden = true;
+              api('/api/admin/payments/' + encodeURIComponent(d.id) + '/approve', { method: 'POST', body: { force: true, note: note.value.trim() } })
+                .then(function(){ toast('Deposit approved', 'ok'); reload(); loadWallet(); }).catch(function(e){ fail(e, fb); });
+            });
+          });
+          ap.appendChild(fb);
+        }
+        if (onChain && d.status === 'verifying') {
           var cb = el('button', 'btn-primary btn-wide', 'RE-CHECK ON BLOCKCHAIN'); cb.type = 'button';
           cb.addEventListener('click', function(){
             cb.disabled = true; msg.hidden = true;

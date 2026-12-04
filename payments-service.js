@@ -75,12 +75,12 @@ function createPaymentsService(deps) {
                 const dep = await t.lockDeposit(id);
                 if (!dep) throw new PayError(404, 'Deposit not found.');
                 if (!OPEN.includes(dep.status)) return { changed: false, dep };
-                if (!dep.ref_value && !o.refValue) throw new PayError(409, 'The user has not submitted a payment reference yet.');
+                if (!dep.ref_value && !o.refValue && !o.allowNoRef) throw new PayError(409, 'The user has not submitted a payment reference yet.');
                 const received = o.receivedAmount !== undefined && o.receivedAmount !== null ? o.receivedAmount : Number(dep.amount).toFixed(6);
                 const done = await t.finalizeCompleted(id, { received_amount: received, reviewed_by: o.actorId || null, review_note: o.note || '', ref_value: o.refValue || null });
                 const balance = await t.addBalance(dep.telegram_id, dep.amount);
                 await t.insertCreditTransaction({ telegram_id: dep.telegram_id, amount: dep.amount, balance_after: balance, note: 'Deposit ' + dep.reference + (dep.method === 'usdt_bep20' ? ' (USDT BEP20)' : ' (UPI)'), deposit_id: dep.id });
-                await t.insertAudit({ actor_id: o.actorId || 0, action: o.actorId ? 'deposit_approved' : 'deposit_auto_approved', deposit_id: dep.id, details: { amount: String(dep.amount), method: dep.method, ref: dep.ref_value, note: o.note || '' }, ip: o.ip || null });
+                await t.insertAudit({ actor_id: o.actorId || 0, action: o.actorId ? 'deposit_approved' : 'deposit_auto_approved', deposit_id: dep.id, details: { amount: String(dep.amount), method: dep.method, ref: dep.ref_value || o.refValue || null, note: o.note || '', approved_without_reference: !!(o.allowNoRef && !dep.ref_value && !o.refValue) }, ip: o.ip || null });
                 return { changed: true, dep: done, balance };
             });
         } catch (e) {
@@ -259,29 +259,56 @@ function createPaymentsService(deps) {
         return p;
     }
     async function adminApprove(actorId, id, body, ip) {
+        body = body || {};
         const dep = await repo.getDeposit(id);
         if (!dep) throw new PayError(404, 'Deposit not found.');
         if (dep.status === 'completed') throw new PayError(409, 'This deposit was already approved.');
         if (dep.status === 'failed') throw new PayError(409, 'This deposit was already rejected.');
-        if (dep.status !== 'verifying' || !dep.ref_value) throw new PayError(409, 'The user has not submitted a payment reference yet.');
+        if (!OPEN.includes(dep.status)) throw new PayError(409, 'This deposit cannot be approved.');
         if (!core.METHODS.includes(dep.method)) throw new PayError(409, 'This deposit cannot be approved here.');
+        const isUsdt = dep.method === 'usdt_bep20';
+        const note = String(body.note || '').slice(0, 300);
 
-        if (dep.method === 'usdt_bep20' && core.configStatus(getCfg()).usdt_bep20.auto) {
-            const r = await verifyAndAct(dep.id, { actorId, ip });
-            if (r.dep.status === 'completed') return { deposit: adminView(r.dep, null, 0), changed: r.changed };
-            if (r.dep.status === 'failed') throw new PayError(409, 'Verification failed: ' + (r.dep.reject_reason || 'rejected') + '. The deposit was rejected automatically.');
-            throw new PayError(409, 'Cannot approve yet: ' + (r.detail || r.verdict || 'verification is not complete') + '.');
+        // "verifying" = the user already submitted a UTR / TXID.
+        if (dep.status === 'verifying' && dep.ref_value) {
+            if (isUsdt && core.configStatus(getCfg()).usdt_bep20.auto) {
+                const r = await verifyAndAct(dep.id, { actorId, ip });
+                if (r.dep.status === 'completed') return { deposit: adminView(r.dep, null, 0), changed: r.changed };
+                if (r.dep.status === 'failed') throw new PayError(409, 'Verification failed: ' + (r.dep.reject_reason || 'rejected') + '. The deposit was rejected automatically.');
+                // The blockchain check itself is unavailable (explorer/node error, bad key, unsupported plan): the admin may confirm on BscScan and force it.
+                if (r.verdict === 'error' && body.force === true) {
+                    const s2 = await settleCompleted(dep.id, { actorId, receivedAmount: null, note: ('Approved by admin without on-chain check (checker unavailable). ' + note).trim(), ip });
+                    return { deposit: adminView(s2.dep, null, 0), changed: s2.changed };
+                }
+                throw new PayError(409, 'Cannot approve yet: ' + (r.detail || r.verdict || 'verification is not complete') + '.' + (r.verdict === 'error' ? ' The blockchain checker is not working. If you verified the payment on BscScan yourself, use FORCE APPROVE.' : ''));
+            }
         }
-        // Manual (UPI UTR, or USDT TXID when no explorer key is set): admin confirms it in the bank statement / on BscScan. A different amount is never credited.
+
+        // Manual approval (UPI UTR, USDT TXID without an explorer key, or a deposit the user has not submitted a reference for yet).
         let received = null;
-        if (dep.method === 'upi' && body && body.receivedAmount !== undefined && body.receivedAmount !== '') {
+        if (dep.method === 'upi' && body.receivedAmount !== undefined && body.receivedAmount !== '') {
             const p = core.parseInr(body.receivedAmount);
             if (p === null || p !== Math.round(Number(dep.pay_amount || dep.amount) * 100)) throw new PayError(400, 'Received amount does not match the exact pay amount (' + inr(dep.pay_amount || dep.amount) + '). Reject this deposit and ask the user to pay the exact amount.');
             received = Number(dep.amount).toFixed(6);
         }
-        const note = String((body && body.note) || '').slice(0, 300);
-        const s = await settleCompleted(dep.id, { actorId, receivedAmount: received, note, ip });
-        return { deposit: adminView(s.dep, null, 0), changed: s.changed };
+        // A reference typed by the admin (needed when the user never submitted one). It is validated and must be unique,
+        // so the same UTR / TXID can never be used to credit two deposits.
+        let refValue = null;
+        const typed = body.reference === undefined || body.reference === null ? '' : String(body.reference).trim();
+        if (!dep.ref_value && typed) {
+            refValue = isUsdt ? core.normalizeTxid(typed) : core.normalizeUtr(typed);
+            if (!refValue) throw new PayError(400, isUsdt ? 'Enter a valid transaction hash (0x followed by 64 characters), or leave it empty.' : 'Enter a valid UTR (12 to 22 letters or digits), or leave it empty.');
+        }
+        try {
+            const s = await settleCompleted(dep.id, { actorId, receivedAmount: received, note, ip, refValue, allowNoRef: true });
+            return { deposit: adminView(s.dep, null, 0), changed: s.changed };
+        } catch (e) {
+            if (e && e.code === 'DUPLICATE_REF') {
+                await repo.insertAudit({ actor_id: actorId, action: 'duplicate_reference_blocked', deposit_id: dep.id, details: { method: dep.method, ref: refValue }, ip: ip || null }).catch(() => {});
+                throw new PayError(409, 'This ' + (isUsdt ? 'transaction hash' : 'UTR') + ' has already been used for another deposit. It cannot be used again.');
+            }
+            throw e;
+        }
     }
     async function adminReject(actorId, id, body, ip) {
         const reason = String((body && body.reason) || '').trim();

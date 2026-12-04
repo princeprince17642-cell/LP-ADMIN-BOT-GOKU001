@@ -3,7 +3,7 @@
 // The Meta Pixel on this page sends PageView + ViewContent ONLY. It never sends Subscribe.
 const { renderLandingTemplate, findTemplate, safeImg, LANDING_TEMPLATES } = require('./landing-templates');
 
-const TEMPLATE_KEYS = LANDING_TEMPLATES.map(t => t.key);   // all designs (4 originals + 12 added)
+const TEMPLATE_KEYS = LANDING_TEMPLATES.map(t => t.key);   // all designs (4 originals + 12 + 10 added = 26)
 const BG_KEYS = ['template', 'midnight', 'aurora', 'sunset', 'carbon', 'royal'];   // kept only so older saved themes still validate
 
 function safeJson(v) {
