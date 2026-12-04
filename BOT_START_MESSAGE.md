@@ -29,3 +29,6 @@ Security is unchanged: only the admin id, only in a private chat, only with Tele
 ## Automatic buttons + menu button (update)
 - If the message you reply to with `/set` already has buttons (for example you forwarded it from another bot or channel), those **link / Mini App buttons are copied automatically** - no extra typing. Callback buttons are skipped (they only work in the bot that made them). Buttons typed after `/set` override the copied ones.
 - **Menu button** (the button next to the message bar): `/menu Open Store | https://your-link.com` (or `| dashboard`). Link must be https. `/nomenu` resets it.
+- No link? Just write `/menu Open Store` - the button opens your own main dashboard (same as `| dashboard`).
+- **Colours:** if the message you reply to has coloured buttons (blue / green / red), the same colour is kept automatically. For typed buttons add a 3rd part: `Open Store | dashboard | green` (blue, green or red). Needs a recent Telegram app (Feb 2026+); older apps show plain buttons. The menu button next to the message bar cannot be coloured (Telegram does not allow it).
+- `/link` - shows your dashboard/store link and your bot link.

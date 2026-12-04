@@ -43,6 +43,8 @@ function boldText(str) {
     }
     return out;
 }
+const STYLE_ALIASES = { blue: 'primary', primary: 'primary', green: 'success', success: 'success', red: 'danger', danger: 'danger' };
+function normalizeStyle(v) { return STYLE_ALIASES[String(v || '').trim().toLowerCase()] || null; }
 function normalizeUrl(raw) {
     let u = String(raw || '').trim();
     if (!u) return null;
@@ -63,13 +65,14 @@ function parseButtons(src) {
         if (line.indexOf('|') === -1) { rest.push(lineRaw); continue; }
         const row = [];
         for (const part of line.split('&&')) {
-            const i = part.lastIndexOf('|');
-            let label = (i === -1 ? '' : part.slice(0, i)).trim();
-            const target = normalizeUrl(i === -1 ? '' : part.slice(i + 1));
-            if (!label || !target) { errors.push(line); row.length = 0; break; }
+            const seg = part.split('|').map(x => x.trim());          // Label | link | optional colour (blue / green / red)
+            let label = seg[0] || '';
+            const target = seg.length >= 2 ? normalizeUrl(seg[1]) : null;
+            const style = seg.length >= 3 ? normalizeStyle(seg[2]) : null;
+            if (!label || !target || seg.length > 3 || (seg.length === 3 && !style)) { errors.push(line); row.length = 0; break; }
             if (label.startsWith('~')) label = label.slice(1).trim();
             else label = boldText(label.replace(/^\*\*(.+)\*\*$/, '$1'));
-            row.push(Object.assign({ text: label.slice(0, 60) }, target));
+            row.push(Object.assign({ text: label.slice(0, 60) }, target, style ? { style } : {}));
             count++;
         }
         if (row.length) rows.push(row.slice(0, 4));
@@ -85,8 +88,8 @@ function extractMarkup(markup) {
     for (const r of src) {
         const row = [];
         for (const b of r) {
-            if (b && b.text && b.url) { row.push({ text: String(b.text), url: b.url }); kept++; }
-            else if (b && b.text && b.web_app && b.web_app.url) { row.push({ text: String(b.text), webapp: b.web_app.url }); kept++; }
+            if (b && b.text && b.url) { row.push(Object.assign({ text: String(b.text), url: b.url }, normalizeStyle(b.style) ? { style: normalizeStyle(b.style) } : {})); kept++; }
+            else if (b && b.text && b.web_app && b.web_app.url) { row.push(Object.assign({ text: String(b.text), webapp: b.web_app.url }, normalizeStyle(b.style) ? { style: normalizeStyle(b.style) } : {})); kept++; }
             else skipped++;
         }
         if (row.length) rows.push(row);
@@ -95,9 +98,12 @@ function extractMarkup(markup) {
 }
 function buildMarkup(buttons, webAppUrl) {
     if (!Array.isArray(buttons) || !buttons.length) return undefined;
-    const kb = buttons.map(row => row.map(b => b.dashboard
-        ? { text: b.text, web_app: { url: webAppUrl } }
-        : (b.webapp ? { text: b.text, web_app: { url: b.webapp } } : { text: b.text, url: b.url })));
+    const kb = buttons.map(row => row.map(b => {
+        const o = b.dashboard ? { text: b.text, web_app: { url: webAppUrl } }
+            : (b.webapp ? { text: b.text, web_app: { url: b.webapp } } : { text: b.text, url: b.url });
+        if (b.style) o.style = b.style;                  // same colour as the original button (blue / green / red)
+        return o;
+    }));
     return { inline_keyboard: kb };
 }
 function dashboardKeyboard(webAppUrl) {
@@ -139,7 +145,7 @@ function createHandler(deps) {
         return 'start-default';
     }
 
-    const FORMAT_HELP = 'Button format - one button per line:\nOpen Store | https://example.com\nChannel | t.me/mychannel && Support | @mysupport   (two buttons in one row)\nOpen Dashboard | dashboard   (opens the Mini App)';
+    const FORMAT_HELP = 'Button format - one button per line:\nOpen Store | https://example.com\nChannel | t.me/mychannel && Support | @mysupport   (two buttons in one row)\nOpen Dashboard | dashboard   (opens the Mini App)\nColour (optional 3rd part): Open Store | dashboard | green   (blue / green / red)';
     function fail(chatId, r) { return tg('sendMessage', { chat_id: chatId, text: '❌ Telegram rejected it: ' + ((r && r.description) || 'unknown error') + '\nNothing was saved.' }); }
 
     async function onAdmin(m, cmd) {
@@ -171,6 +177,12 @@ function createHandler(deps) {
             await tg('sendMessage', { chat_id: chatId, text: buttons.length ? '✅ Buttons saved (preview above).' : '✅ Buttons removed - /start now sends only your message.' });
             return buttons.length ? 'buttons-saved' : 'buttons-cleared';
         }
+        if (cmd.name === 'link') {
+            let uname = '';
+            try { const me = await tg('getMe', {}); uname = me && me.ok && me.result && me.result.username ? me.result.username : ''; } catch (e) { log('getme_failed', e.message); }
+            await tg('sendMessage', { chat_id: chatId, text: 'Your links:\n\n🏪 Dashboard / Store (Mini App): ' + webAppUrl + '\n🤖 Bot link: ' + (uname ? 'https://t.me/' + uname : '(could not read bot username)') + '\n\nShare the bot link with people. To open your store from a button you do not need any link: write "| dashboard" (or just /menu Open Store).' });
+            return 'link';
+        }
         if (cmd.name === 'nomenu') {
             const r = await tg('setChatMenuButton', { menu_button: { type: 'default' } });
             if (!(r && r.ok)) { await fail(chatId, r); return 'menu-rejected'; }
@@ -180,11 +192,12 @@ function createHandler(deps) {
         }
         if (cmd.name === 'menu') {
             const i = cmd.arg.lastIndexOf('|');
-            let label = (i === -1 ? '' : cmd.arg.slice(0, i)).trim();
-            const target = normalizeUrl(i === -1 ? '' : cmd.arg.slice(i + 1));
+            // No link given -> the button opens your own main dashboard (Mini App)
+            let label = (i === -1 ? cmd.arg : cmd.arg.slice(0, i)).trim();
+            const target = i === -1 ? { dashboard: true } : normalizeUrl(cmd.arg.slice(i + 1));
             const url = target && (target.dashboard ? webAppUrl : target.url);
             if (!label || !url || !/^https:\/\//i.test(url)) {
-                await tg('sendMessage', { chat_id: chatId, text: 'Menu button = the button next to the message bar.\\nUse:\\n/menu Open Store | https://your-store-link.com\\n/menu Open Store | dashboard   (opens your dashboard)\\n\\nThe link must be https:// and opens inside Telegram as a Mini App/web page (t.me links do not work here).\\n/nomenu - back to default' });
+                await tg('sendMessage', { chat_id: chatId, text: 'Menu button = the button next to the message bar.\\nUse:\\n/menu Open Store | https://your-store-link.com\\n/menu Open Store   (no link needed - opens your own main dashboard)\\n\\nThe link must be https:// and opens inside Telegram as a Mini App/web page (t.me links do not work here).\\n/nomenu - back to default' });
                 return 'menu-help';
             }
             label = label.startsWith('~') ? label.slice(1).trim() : boldText(label.replace(/^\*\*(.+)\*\*$/, '$1'));
@@ -243,7 +256,7 @@ function createHandler(deps) {
         const cmd = parseCommand(m.text || m.caption || '');
         if (!cmd) return 'ignored';
         if (cmd.name === 'start') return onStart(m.chat.id);
-        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons' || cmd.name === 'menu' || cmd.name === 'nomenu') {
+        if (cmd.name === 'set' || cmd.name === 'reset' || cmd.name === 'buttons' || cmd.name === 'nobuttons' || cmd.name === 'menu' || cmd.name === 'nomenu' || cmd.name === 'link') {
             const isAdmin = adminId && String(m.from.id) === adminId && m.chat.type === 'private';
             if (!isAdmin) return 'ignored';                              // non-admins get no reaction at all
             if (!(ctx && ctx.secretOk)) { log('admin_command_rejected_no_secret', cmd.name); return 'rejected-no-secret'; }
@@ -253,4 +266,4 @@ function createHandler(deps) {
     };
 }
 
-module.exports = { extractMarkup, parseButtons, buildMarkup, boldText, SETTING_KEY, webhookSecret, secretMatches, parseCommand, defaultPayload, dashboardKeyboard, createHandler };
+module.exports = { normalizeStyle, extractMarkup, parseButtons, buildMarkup, boldText, SETTING_KEY, webhookSecret, secretMatches, parseCommand, defaultPayload, dashboardKeyboard, createHandler };
