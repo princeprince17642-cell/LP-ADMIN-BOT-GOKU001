@@ -928,6 +928,17 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
         <button class="btn-primary btn-wide" id="adminPayOpen" type="button">MANAGE DEPOSITS</button>
       </div>
 
+      <div class="panel" id="adminUsersPanel" hidden>
+        <div class="panel-head">
+          <div class="panel-ico ico-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 010 5.6M18.5 14.4c1.6.8 2.5 2.7 2.5 5.6"/></svg></div>
+          <div>
+            <div class="panel-title">ADMIN: USERS &amp; LANDING PAGES</div>
+            <div class="panel-sub">See every user and edit any landing page.</div>
+          </div>
+        </div>
+        <button class="btn-primary btn-gold btn-wide" id="adminUsersOpen" type="button">OPEN SUPER ADMIN</button>
+      </div>
+
       <div class="acc-error" id="accError" hidden></div>
     </div>
 
@@ -1581,6 +1592,28 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     });
   });
 
+  // ----- SUPER ADMIN (admin-only panel; admin-ui.js is only fetched when the admin taps the button, and every /api/admin call is checked on the server) -----
+  var adminUsersBtn = document.getElementById('adminUsersOpen');
+  function loadAdminUi(cb){
+    if (window.GDXAdmin) { cb(true); return; }
+    var s = document.createElement('script');
+    s.id = 'admin-ui-script';
+    s.src = '/admin-ui.js';
+    s.onload = function(){ cb(!!window.GDXAdmin); };
+    s.onerror = function(){ cb(false); };
+    document.head.appendChild(s);
+  }
+  if (adminUsersBtn) adminUsersBtn.addEventListener('click', function(){
+    if (!isAdmin) return;
+    loadProjectsUi(function(ok){
+      if (!ok) { toast('The admin screens could not be loaded. Please try again.', 'err'); return; }
+      loadAdminUi(function(ok2){
+        if (ok2) window.GDXAdmin.open();
+        else toast('The admin screens could not be loaded. Please try again.', 'err');
+      });
+    });
+  });
+
   // ----- Preview (simple viewer with BUY NOW) -----
   var modal = document.getElementById('modal');
   var mStage = document.getElementById('mStage');
@@ -1911,6 +1944,7 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     document.getElementById('adminPanel').hidden = !isAdmin;
     document.getElementById('ordAdmin').hidden = !isAdmin;
     document.getElementById('adminPayPanel').hidden = !isAdmin;
+    document.getElementById('adminUsersPanel').hidden = !isAdmin;
     if (isAdmin) loadAdminPayStatus();
     setGreeting(u.firstName || (u.username ? '@' + u.username : ''));
     setAvatar(document.getElementById('pImg'), u.photoUrl);

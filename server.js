@@ -36,6 +36,9 @@ const DATABASE_URL = process.env.DATABASE_URL;
 // Telegram sends this value back in X-Telegram-Bot-Api-Secret-Token on every webhook call (see setWebhook below)
 const WEBHOOK_SECRET = startMessage.webhookSecret(BOT_TOKEN, process.env.TELEGRAM_WEBHOOK_SECRET);
 
+if (!ADMIN_TELEGRAM_ID) {
+    console.error("WARNING: ADMIN_TELEGRAM_ID is not set. Every admin feature (including Super Admin) is locked for everyone until you add it in Railway > Variables.");
+}
 if (!BOT_TOKEN) {
     console.error("ERROR: BOT_TOKEN environment variable is missing. Add it in Railway > Variables.");
     process.exit(1);
@@ -1141,8 +1144,12 @@ const projects = projectsModule.setup(app, {
     findTemplate,
     sendStatic,
     baseUrl: 'https://' + RAILWAY_DOMAIN,
-    mainBotToken: BOT_TOKEN
+    mainBotToken: BOT_TOKEN,
+    // Super Admin (admin-users.js) is protected by the SAME ADMIN_TELEGRAM_ID check as every other admin feature.
+    admin: { requireAdmin, isAdminId: (id) => !!ADMIN_TELEGRAM_ID && String(id) === ADMIN_TELEGRAM_ID }
 });
+// Admin UI script (public file with no secrets: every admin API behind it is protected on the backend)
+app.get('/admin-ui.js', (req, res) => sendStatic(req, res, 'admin-ui.js', 'application/javascript; charset=utf-8'));
 // ---------- Payments (manual UPI + USDT BEP20). Additive module: see PAYMENTS.md ----------
 let paymentsReady = false;
 const paymentsService = createPaymentsService({

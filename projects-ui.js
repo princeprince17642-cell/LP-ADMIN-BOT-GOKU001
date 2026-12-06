@@ -199,9 +199,15 @@
   '@media (min-width:1100px){.gp{--g-w:960px}.gp-tcards{grid-template-columns:repeat(4,1fr)}}' +
   '@media (prefers-reduced-motion:reduce){.gp-list>*,.gp-tcards>*,.gp-grid>*,.gp-body{animation:none}}';
 
+  var stylesDone = false;
+  function ensureStyles() {      // also used by admin-ui.js so the admin screens share the exact same look
+    if (stylesDone) return;
+    stylesDone = true;
+    var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+  }
   function ensureDom() {
     if (root) return;
-    var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
+    ensureStyles();
     root = document.createElement('div'); root.id = 'gdxp'; root.className = 'gp'; root.hidden = true;
     root.innerHTML = '<div class="gp-top"><button type="button" class="gp-back" id="gpBack"><i>&#8249;</i>BACK</button><div class="gp-title" id="gpTitle"></div></div><div class="gp-body" id="gpBody"></div>';
     document.body.appendChild(root);
@@ -834,5 +840,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startInject); else startInject();
 
-  window.GDXProjects = { open: open, openList: openList, openPages: openPages, openServices: openList, openOrders: openOrders };
+  window.GDXProjects = { open: open, openList: openList, openPages: openPages, openServices: openList, openOrders: openOrders, ensureStyles: ensureStyles };
 })()

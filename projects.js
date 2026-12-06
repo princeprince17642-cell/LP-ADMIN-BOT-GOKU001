@@ -13,6 +13,7 @@ const secure = require('./secure');
 const integ = require('./integrations');
 const { renderProjectPage, TEMPLATE_KEYS, BG_KEYS } = require('./landing-page');
 const { initProjectSchema } = require('./project-schema');
+const adminUsers = require('./admin-users');
 
 const { UserError, ATTR_KEYS } = integ;
 const { sha256 } = secure;
@@ -380,6 +381,12 @@ function insertProjectRow(exec, p) {
              p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '']).then(r => r.rows[0] || null);
 }
 
+// Columns a PATCH may change (shared by the owner route and the admin route). Tokens are only ever written already-encrypted (capiTokenEnc).
+const PATCH_COLUMNS = { templateKey: 'template_key', channelName: 'channel_name', channelUrl: 'channel_url', headline: 'headline', buttonText: 'button_text',
+    imageUrl: 'image_url', testEventCode: 'test_event_code', requireFbclid: 'require_fbclid',
+    turnstileEnabled: 'turnstile_enabled', status: 'status', theme: 'theme', content: 'content',
+    pageName: 'page_name', pixelId: 'pixel_id', capiTokenEnc: 'capi_token_enc' };
+
 function createPgStore(getPool) {
     const q = (text, params) => getPool().query(text, params);
     const one = async (text, params) => { const r = await q(text, params); return r.rows[0] || null; };
@@ -514,10 +521,7 @@ function createPgStore(getPool) {
         async markWebhook(id) { await q(`UPDATE projects SET webhook_set_at = NOW() WHERE id = $1`, [id]); },
         async deleteById(id) { await q(`DELETE FROM projects WHERE id = $1`, [id]); },
         async updateOwned(publicId, ownerId, patch) {
-            const map = { templateKey: 'template_key', channelName: 'channel_name', channelUrl: 'channel_url', headline: 'headline', buttonText: 'button_text',
-                imageUrl: 'image_url', testEventCode: 'test_event_code', requireFbclid: 'require_fbclid',
-                turnstileEnabled: 'turnstile_enabled', status: 'status', theme: 'theme', content: 'content',
-                pageName: 'page_name', pixelId: 'pixel_id', capiTokenEnc: 'capi_token_enc' };
+            const map = PATCH_COLUMNS;
             const sets = []; const vals = [publicId, ownerId];
             Object.keys(patch).forEach(k => {
                 if (!map[k]) return;
@@ -526,6 +530,19 @@ function createPgStore(getPool) {
             });
             if (!sets.length) return this.getOwned(publicId, ownerId);
             return one(`UPDATE projects SET ${sets.join(', ')}, updated_at = NOW() WHERE public_id = $1 AND owner_telegram_id = $2 RETURNING *`, vals);
+        },
+        // ADMIN ONLY (called exclusively from admin-users.js behind the admin check): updates the SAME row by its public id, whoever owns it.
+        // It never inserts a copy: the WHERE clause targets the existing record, so the original public URL shows the change.
+        async updateByPublicId(publicId, patch) {
+            const map = PATCH_COLUMNS;
+            const sets = []; const vals = [publicId];
+            Object.keys(patch).forEach(k => {
+                if (!map[k]) return;
+                vals.push(k === 'theme' || k === 'content' ? JSON.stringify(patch[k]) : patch[k]);
+                sets.push(`${map[k]} = $${vals.length}${k === 'theme' || k === 'content' ? '::jsonb' : ''}`);
+            });
+            if (!sets.length) return this.getByPublicId(publicId);
+            return one(`UPDATE projects SET ${sets.join(', ')}, updated_at = NOW() WHERE public_id = $1 RETURNING *`, vals);
         },
         async deleteOwned(publicId, ownerId) {
             const r = await q(`DELETE FROM projects WHERE public_id = $1 AND owner_telegram_id = $2`, [publicId, ownerId]);
@@ -1249,10 +1266,9 @@ function mount(app, ctx) {
         res.json({ ok: true, landingPageId: p.public_id, trackingUrl: buildTrackingUrl(pageUrl(p), p.public_id, req.query) });
     }));
 
-    app.patch('/api/projects/:id', auth, handle(async (req, res) => {
-        needReady();
-        const p = await owned(req);
-        const patch = validateProjectInput(req.body, true, ctx.findTemplate);
+    // Validation + Meta check shared by the owner PATCH and the admin PATCH, so both follow exactly the same rules.
+    async function preparePatch(p, body) {
+        const patch = validateProjectInput(body, true, ctx.findTemplate);
         if (patch.turnstileEnabled && !turnstileReady) patch.turnstileEnabled = false;
         let pixel = null;
         if ((patch.pixelId !== undefined && patch.pixelId !== p.pixel_id) || patch.capiToken) {
@@ -1262,6 +1278,14 @@ function mount(app, ctx) {
             if (patch.capiToken) patch.capiTokenEnc = secure.encrypt(patch.capiToken);
         }
         delete patch.capiToken;
+        return { patch, pixel };
+    }
+
+    app.patch('/api/projects/:id', auth, handle(async (req, res) => {
+        needReady();
+        const p = await owned(req);
+        const prepared = await preparePatch(p, req.body);
+        const patch = prepared.patch, pixel = prepared.pixel;
         const row = await store.updateOwned(p.public_id, req.tgUser.id, patch);
         await store.addHistory(p.id, 'updated', { fields: Object.keys(patch).filter(k => !/token/i.test(k)) });
         res.json({ ok: true, project: serialize(row), pixelVerified: pixel ? pixel.verified : undefined, warning: pixel && pixel.warning ? pixel.warning : undefined });
@@ -1387,6 +1411,15 @@ function mount(app, ctx) {
         res.type('html').send(renderProjectPage(p, { apiBase: pageBase, turnstileSiteKey: turnstileReady ? turnstile.siteKey : '' }));
     }));
 
+    // ----- SUPER ADMIN (see admin-users.js). Only mounted when server.js hands over the existing admin check. -----
+    if (ctx.admin && ctx.getPool) {
+        adminUsers.register({
+            app, auth, adminOnly: ctx.admin.requireAdmin, isAdminId: ctx.admin.isAdminId, store, getPool: ctx.getPool,
+            serialize, pageUrl, preparePatch, validate: (b) => validateProjectInput(b, true, ctx.findTemplate), rawLogo, sniffImage,
+            logoMaxBytes: LOGO_MAX_BYTES, analyticsTz: ANALYTICS_TZ, mapHistory, needReady, handle, clientIp, log: logJson
+        });
+    }
+
     return {
         whenIdle: () => Promise.allSettled([...pending]),
         retryPending,
@@ -1408,7 +1441,9 @@ function setup(app, deps) {
         sendStatic: deps.sendStatic,
         baseUrl: deps.baseUrl,
         pageBaseUrl: deps.pageBaseUrl || process.env.PUBLIC_BASE_URL || deps.baseUrl,
-        mainBotId
+        mainBotId,
+        getPool: deps.getPool,
+        admin: deps.admin       // { requireAdmin, isAdminId } = the EXISTING ADMIN_TELEGRAM_ID check from server.js
     });
 
     // Graceful shutdown: stop accepting requests, finish in-flight CAPI sends, close the DB pool.
@@ -1439,6 +1474,8 @@ function setup(app, deps) {
                 const pool = deps.getPool();
                 if (!pool) return;
                 await initProjectSchema(pool);
+                try { await adminUsers.initAdminSchema(pool); }      // one additive audit table; a failure here never affects the rest
+                catch (e) { console.error('Admin audit table setup failed (admin edits still work, they just are not logged):', scrubError(e)); }
                 const timer = setInterval(() => { api.retryPending().catch(() => {}); }, RETRY_POLL_MS);
                 timer.unref();
                 setTimeout(() => api.retryPending().catch(() => {}), 15000).unref();   // pick up anything left over from a restart
