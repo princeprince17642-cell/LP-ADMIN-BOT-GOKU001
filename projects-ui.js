@@ -198,11 +198,40 @@
   '@media (min-width:768px){.gp{--g-w:760px}.gp-body{padding-left:24px;padding-right:24px}.gp-list{display:grid;grid-template-columns:1fr 1fr;gap:12px}.gp-grid{grid-template-columns:repeat(4,1fr)}.gp-thumb{--s:.5;height:250px}.gp-tpls{grid-template-columns:repeat(4,1fr)}}' +
   '@media (min-width:1100px){.gp{--g-w:960px}.gp-tcards{grid-template-columns:repeat(4,1fr)}}' +
   '@media (prefers-reduced-motion:reduce){.gp-list>*,.gp-tcards>*,.gp-grid>*,.gp-body{animation:none}}';
+  // ---- premium + performance layer ----
+  // Lag fixes: no backdrop blur on the header (very costly on mid-range Android), no per-item entrance animations on long lists,
+  // lighter shadows, and content-visibility so off-screen cards are not laid out at all.
+  CSS += '' +
+    '.gp-top{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#0a0e1d!important}' +
+    '.gp-list>*,.gp-tcards>*,.gp-grid>*{animation:none!important}' +
+    '.gp-card,.gp-item,.gp-tile,.gp-tcard{box-shadow:0 6px 18px rgba(2,4,14,.35)!important}' +
+    '.gx-dcard,.gp-item{content-visibility:auto;contain-intrinsic-size:auto 330px}' +
+    '.gp-body{overscroll-behavior:contain}' +
+    '.gx-dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}' +
+    '.gx-dcard{position:relative;display:flex;flex-direction:column;padding:10px;border-radius:18px;text-align:left;cursor:pointer;color:#fff;font:inherit;background:linear-gradient(165deg,rgba(255,255,255,.045),rgba(12,17,36,.97) 62%);border:1.5px solid rgba(122,132,255,.2);transition:border-color .2s,box-shadow .2s}' +
+    '.gx-dcard.on{border-color:#7c8cff;box-shadow:0 0 0 1px rgba(124,140,255,.55),0 10px 28px rgba(80,90,255,.22)!important}' +
+    '.gx-dcard.on::after{content:"\\2713";position:absolute;top:16px;right:16px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#6d5cff,#3f7bff);color:#fff;font-weight:800;font-size:13px}' +
+    '.gx-thumb{position:relative;height:200px;border-radius:12px;overflow:hidden;background:linear-gradient(160deg,#10162e,#0a0e1d);border:1px solid rgba(255,255,255,.07)}' +
+    '.gx-thumb iframe{position:absolute;top:0;left:50%;width:390px;height:640px;border:0;transform:translateX(-50%) scale(.31);transform-origin:50% 0;pointer-events:none;background:#000}' +
+    '.gx-dcard b{margin-top:10px;font-size:14px}.gx-dcard span{margin-top:2px;font-size:11.5px;line-height:1.35;color:#8b95b3}' +
+    '.gx-dcard .gx-pv{margin-top:9px;padding:8px;border-radius:10px;text-align:center;font:700 11px inherit;letter-spacing:.1em;color:#aab6dc;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}' +
+    '.gx-bar{position:sticky;bottom:-1px;z-index:5;display:flex;align-items:center;gap:12px;margin:14px -4px 0;padding:12px;border-radius:16px;background:rgba(10,14,29,.97);border:1px solid rgba(122,132,255,.3);box-shadow:0 -8px 24px rgba(2,4,14,.5)}' +
+    '.gx-bar div{min-width:0;flex:1;font-size:12px;color:#8b95b3}.gx-bar b{display:block;font-size:14px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.gx-bar .gp-btn{flex:0 0 auto;margin:0;padding:13px 20px}' +
+    '.gx-sel{display:flex;gap:14px;align-items:stretch}.gx-sel .gx-thumb{flex:0 0 108px;height:150px}.gx-sel .gx-thumb iframe{transform:translateX(-50%) scale(.277)}' +
+    '.gx-sel>div:last-child{min-width:0;flex:1;display:flex;flex-direction:column}' +
+    '.gx-price{display:inline-flex;align-items:baseline;gap:6px;margin-top:8px;padding:7px 12px;border-radius:12px;background:rgba(124,140,255,.12);border:1px solid rgba(124,140,255,.35);font-size:12px;color:#aab6dc;align-self:flex-start}.gx-price b{font-size:19px;color:#fff}' +
+    '.gx-step{display:inline-grid;place-items:center;width:22px;height:22px;margin-right:8px;border-radius:50%;font-size:11px;font-weight:800;color:#fff;background:linear-gradient(135deg,#6d5cff,#3f7bff)}' +
+    '.gp select{width:100%;padding:13px 14px;border-radius:14px;border:1px solid rgba(139,120,255,.22);background:rgba(5,7,18,.7);color:#fff;font:inherit;font-size:15px}' +
+    '@media (min-width:768px){.gx-dgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.gx-thumb{height:240px}.gx-thumb iframe{transform:translateX(-50%) scale(.37)}}' +
+    '@media (min-width:1100px){.gx-dgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}' +
+    '@media (max-width:360px){.gx-sel{flex-direction:column}.gx-sel .gx-thumb{flex:0 0 auto;width:100%;height:170px}.gx-bar{flex-wrap:wrap}.gx-bar .gp-btn{width:100%}}';
 
   var stylesDone = false;
   function ensureStyles() {      // also used by admin-ui.js so the admin screens share the exact same look
     if (stylesDone) return;
     stylesDone = true;
+    if (window.GDXUI) window.GDXUI.ensureStyles();
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
   }
   function ensureDom() {
@@ -244,7 +273,7 @@
     if (cur.screen === 'form') renderForm(cur.args);
     else if (cur.screen === 'list') renderList();
     else if (cur.screen === 'pages') renderPages();
-    else if (cur.screen === 'designs') renderDesigns();
+    else if (cur.screen === 'designs') renderDesigns(cur.args);
     else if (cur.screen === 'preview') renderPreview(cur.args.key);
     else if (cur.screen === 'orders') renderOrders();
     else if (cur.screen === 'order') renderOrder(cur.args.id);
@@ -272,10 +301,20 @@
 
   function renderForm(args) {
     var edit = !!args.project, p = args.project || {};
+    if (edit && !args.cred) {
+      // The owner's COMPLETE saved configuration (bot token, channel id, CAPI token ...) comes from an authenticated, owner-only endpoint.
+      titleEl.textContent = 'EDIT LANDING PAGE';
+      body.innerHTML = window.GDXUI.skeleton(4);
+      api('/api/projects/' + p.id + '/credentials').then(function (d) { args.cred = d.credentials; renderForm(args); })
+        .catch(function (e) { retryBox(function () { renderForm(args); }, e); });
+      return;
+    }
+    var cred = args.cred || {};
     var tpl = edit ? p.templateKey : (args.templateKey || lastKey);
+    lastKey = tpl;
     verified = null; pendingLogo = null; removeLogo = false;
     if (logoObjUrl) { try { URL.revokeObjectURL(logoObjUrl); } catch (e) { /* ignore */ } logoObjUrl = ''; }
-    titleEl.textContent = edit ? 'EDIT LANDING PAGE' : 'BUY NOW: CREATE YOUR PAGE';
+    titleEl.textContent = edit ? 'EDIT LANDING PAGE' : 'CREATE YOUR PAGE';
 
     var tplHtml = TEMPLATES.map(function (t) {
       return '<button type="button" class="gp-tpl' + (t.key === tpl ? ' on' : '') + '" data-tpl="' + esc(t.key) + '"><b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span></button>';
@@ -284,32 +323,50 @@
     var h = '';
     var price = cfg && cfg.price ? Number(cfg.price) : 1499, bal = cfg && cfg.balance !== undefined ? Number(cfg.balance) : null;
     var broke = !edit && bal !== null && bal < price;
-    if (!edit) h += '<div class="gp-card" style="border-color:' + (broke ? 'rgba(239,68,68,.55)' : 'rgba(250,204,21,.45)') + '"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><div class="gp-h" style="margin:0">PRICE</div><div class="gp-sub" style="margin:2px 0 0">Charged once from your wallet when the page is created.</div></div><b style="font-size:22px">&#8377;' + price.toLocaleString('en-IN') + '</b></div>' +
-      (bal !== null ? '<div class="gp-sub" style="margin:10px 0 0">Your wallet: <b>&#8377;' + bal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</b></div>' : '') +
-      (broke ? '<div class="gp-ok warn" style="margin-top:10px;border-color:rgba(239,68,68,.5)">Not enough balance. Add &#8377;' + (price - bal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.</div>' : '') + '</div>';
-    if (!edit) h += '<div class="gp-note">Fill this short form and we create your landing page and the Meta tracking. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted and are never shown again.</div>';
-
-    h += '<div class="gp-card"><div class="gp-h">1. DESIGN</div><div class="gp-sub">' + (edit ? 'You can switch the design.' : 'Your selected design is already chosen. You can change it here.') + '</div><div class="gp-tpls" id="gp-tpl">' + tplHtml + '</div><div class="gp-err" data-err="templateKey"></div></div>';
+    var money = function (v) { return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var tplObj = null; TEMPLATES.forEach(function (t) { if (t.key === tpl) tplObj = t; });
+    var tname = tplObj ? tplObj.name : tpl, ttag = tplObj ? tplObj.tagline : '';
 
     if (!edit) {
-      h += '<div class="gp-card"><div class="gp-h">2. META PIXEL</div><div class="gp-sub">From Meta Events Manager &gt; your Pixel &gt; Settings.</div>' +
+      // ONLY the design the user chose (name, live preview, price). The full list is never shown again here.
+      h += '<div class="gp-card" id="gp-seldesign" style="border-color:' + (broke ? 'rgba(239,68,68,.5)' : 'rgba(124,140,255,.4)') + '"><div class="gx-sel">' + thumbHtml(tpl) +
+        '<div><div class="gp-h" style="margin:0">YOUR SELECTED DESIGN</div><b style="margin-top:6px;font-size:18px">' + esc(tname) + '</b><div class="gp-sub" style="margin:3px 0 0">' + esc(ttag) + '</div>' +
+        '<div class="gx-price"><span>Price</span><b>&#8377;' + price.toLocaleString('en-IN') + '</b></div>' +
+        '<div class="gp-row" style="margin-top:auto;padding-top:10px"><button type="button" class="gp-btn sm ghost" id="gp-chg" style="flex:1">CHANGE DESIGN</button><button type="button" class="gp-btn sm ghost" id="gp-pvw" style="flex:1">PREVIEW</button></div></div></div>' +
+        (bal !== null ? '<div class="gp-sub" style="margin:12px 0 0">Your wallet: <b>&#8377;' + money(bal) + '</b> &middot; charged once when the page is created.</div>' : '') +
+        (broke ? '<div class="gp-ok warn" style="margin-top:10px;border-color:rgba(239,68,68,.5)">Not enough balance. Add &#8377;' + money(price - bal) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.</div>' : '') + '</div>';
+      h += '<div class="gp-note">Fill the sections below. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted at rest.</div>';
+    } else {
+      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">1</span>DESIGN</div><div class="gx-sel" style="margin-top:8px">' + thumbHtml(tpl) + '<div><label for="gp-tplsel" style="margin-top:0">Landing page design</label><select id="gp-tplsel">' +
+        TEMPLATES.map(function (t) { return '<option value="' + esc(t.key) + '"' + (t.key === tpl ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select><div class="gp-sub" id="gp-tpltag" style="margin:8px 0 0">' + esc(ttag) + '</div></div></div><div class="gp-err" data-err="templateKey"></div></div>';
+    }
+
+    if (!edit) {
+      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">1</span>META PIXEL &amp; TRACKING</div><div class="gp-sub">From Meta Events Manager &gt; your Pixel &gt; Settings.</div>' +
         '<label for="gp-pixel">Pixel ID</label><input type="text" id="gp-pixel" inputmode="numeric" autocomplete="off" placeholder="e.g. 1234567890123456"><div class="gp-err" data-err="pixelId"></div>' +
-        '<label for="gp-capi">CAPI Access Token</label><input type="password" id="gp-capi" autocomplete="new-password" placeholder="Paste the Conversions API token"><div class="gp-err" data-err="capiToken"></div>' +
+        '<label for="gp-capi">CAPI Access Token</label>' + window.GDXUI.secretField('gp-capi', '', 'Paste the Conversions API token') + '<div class="gp-err" data-err="capiToken"></div>' +
         '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div>' +
         '<label>Campaign tracking parameters</label><div class="gp-sub" style="margin:0 0 6px">Add this in your Meta ad &gt; Tracking &gt; URL parameters. Then every join is linked to its campaign, ad set and ad.</div><div class="gp-code" id="gp-params">' + esc(AD_PARAMS) + '</div><button type="button" class="gp-btn sm ghost" id="gp-copyparams" style="margin-top:8px">COPY PARAMETERS</button></div>';
 
-      h += '<div class="gp-card"><div class="gp-h">3. TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can be used in one page only. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
-        '<label for="gp-bot">Bot Token</label><input type="password" id="gp-bot" autocomplete="new-password" placeholder="123456789:ABC..."><div class="gp-err" data-err="botToken"></div>' +
+      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">2</span>TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can be used in one page only. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
+        '<label for="gp-bot">Bot Token</label>' + window.GDXUI.secretField('gp-bot', '', '123456789:ABC...') + '<div class="gp-err" data-err="botToken"></div>' +
         '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
         '<div class="gp-ok warn" style="margin-top:10px">Heads up: connecting replaces any webhook this bot already has.</div></div>';
     } else {
-      h += '<div class="gp-card"><div class="gp-h">META PIXEL &amp; CONNECTION</div><div class="gp-sub">Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b> (the bot and channel cannot be changed here). Saved tokens are encrypted and never shown.</div>' +
-        '<label for="gp-pixel">Pixel ID</label><input type="text" id="gp-pixel" inputmode="numeric" autocomplete="off" value="' + esc(p.pixelId) + '"><div class="gp-err" data-err="pixelId"></div>' +
-        '<label for="gp-capi">New CAPI Access Token <small>(leave empty to keep the saved one)</small></label><input type="password" id="gp-capi" autocomplete="new-password" placeholder="Only if you want to replace it"><div class="gp-err" data-err="capiToken"></div>' +
-        '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" value="' + esc(p.testEventCode) + '" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div></div>';
+      var U = window.GDXUI;
+      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">2</span>TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Currently connected: bot <b>@' + esc(cred.botUsername || p.botUsername) + '</b> &middot; channel <b>' + esc(cred.channelTitle || p.channelTitle) + '</b>. You can change the bot or channel here: the new values are verified with Telegram first and the webhook is moved automatically.</div>' +
+        (cred.botTokenUnreadable ? '<div class="gp-ok bad">The saved bot token could not be read. Paste your bot token again to reconnect this page.</div>' : '') +
+        '<label for="gp-bot">Bot Token</label>' + U.secretField('gp-bot', cred.botToken, '123456789:ABC...') + '<div class="gp-err" data-err="botToken"></div>' +
+        '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" value="' + esc(cred.channelId) + '" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
+        '<div class="gp-ok warn" style="margin-top:10px">Changing the bot connects the new bot to this page and disconnects the old one. One bot can be used on one page only.</div></div>';
+      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">3</span>META PIXEL &amp; CONVERSIONS API</div>' +
+        '<label for="gp-pixel">Pixel ID</label><input type="text" id="gp-pixel" inputmode="numeric" autocomplete="off" value="' + esc(cred.pixelId) + '"><div class="gp-err" data-err="pixelId"></div>' +
+        '<label for="gp-capi">CAPI Access Token</label>' + (cred.capiTokenUnreadable ? '<div class="gp-ok bad">The saved token could not be read. Paste a new one.</div>' : '') + U.secretField('gp-capi', cred.capiToken, 'Conversions API token') + '<div class="gp-err" data-err="capiToken"></div>' +
+        '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" value="' + esc(cred.testEventCode) + '" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div>' +
+        '<label>Campaign tracking parameters</label><div class="gp-code" id="gp-params">' + esc(AD_PARAMS) + '</div><button type="button" class="gp-btn sm ghost" id="gp-copyparams" style="margin-top:8px">COPY PARAMETERS</button></div>';
     }
 
-    h += '<div class="gp-card"><div class="gp-h">' + (edit ? 'PAGE DETAILS' : '4. PAGE DETAILS') + '</div>' +
+    h += '<div class="gp-card"><div class="gp-h">' + (edit ? '<span class="gx-step">4</span>PAGE DETAILS' : '<span class="gx-step">3</span>PAGE DETAILS') + '</div>' +
       '<label for="gp-pagename">Landing page name <small>(only you see it; optional)</small></label><input type="text" id="gp-pagename" maxlength="60" autocomplete="off" value="' + esc(edit ? p.pageName : '') + '" placeholder="e.g. Summer campaign"><div class="gp-err" data-err="pageName"></div>' +
       '<label for="gp-name">Channel name <small>(shown on the page)</small></label><input type="text" id="gp-name" maxlength="60" autocomplete="off" value="' + esc(edit ? p.channelName : '') + '" placeholder="e.g. My Community"><div class="gp-err" data-err="channelName"></div>' +
       '<label for="gp-channelurl">Channel URL <small>(optional, e.g. https://t.me/yourchannel)</small></label><input type="url" id="gp-channelurl" maxlength="200" autocomplete="off" value="' + esc(edit ? (p.channelUrl || '') : '') + '" placeholder="https://t.me/yourchannel"><div class="gp-err" data-err="channelUrl"></div>' +
@@ -340,7 +397,19 @@
       $('gp-logo-prev').innerHTML = avatar({ channelName: val('gp-name') || p.channelName }, 64);
       $('gp-logo-note').textContent = 'The logo will be removed when you save.'; setErr('logo', '');
     });
-    if (!edit) { $('gp-verify').addEventListener('click', doVerify); $('gp-copyparams').addEventListener('click', function () { copy(AD_PARAMS); }); }
+    $('gp-verify').addEventListener('click', doVerify); $('gp-copyparams').addEventListener('click', function () { copy(AD_PARAMS); });
+    window.GDXUI.bindEyes(body);
+    watchThumbs(body);
+    if (!edit) {
+      $('gp-chg').addEventListener('click', function () { stack.pop(); push('designs', { current: tpl }); });
+      $('gp-pvw').addEventListener('click', function () { push('preview', { key: tpl }); });
+    } else {
+      $('gp-tplsel').addEventListener('change', function () {
+        lastKey = this.value; var t = null; TEMPLATES.forEach(function (x) { if (x.key === lastKey) t = x; });
+        $('gp-tpltag').textContent = t ? t.tagline : '';
+        var bx = body.querySelector('.gx-thumb'); bx.setAttribute('data-k', lastKey); bx.removeAttribute('data-m'); mountThumb(bx);
+      });
+    }
     $('gp-submit').addEventListener('click', function () { submitForm(edit, p); });
   }
 
@@ -408,7 +477,14 @@
       pageName: val('gp-pagename'), channelName: val('gp-name'), channelUrl: val('gp-channelurl'),
       testEventCode: val('gp-test'), turnstileEnabled: !!($('gp-ts') && $('gp-ts').checked), pixelId: val('gp-pixel')
     };
-    if (edit) { var tk = val('gp-capi'); if (tk) o.capiToken = tk; }
+    if (edit) {
+      var cr = (stack[stack.length - 1].args || {}).cred || {};
+      var sel = $('gp-tplsel'); if (sel) o.templateKey = sel.value;
+      // only what really changed is sent: an unchanged CAPI token must not trigger a Meta re-check, an unchanged bot must not touch Telegram
+      var tk = val('gp-capi'); if (tk && tk !== cr.capiToken) o.capiToken = tk;
+      var bt = val('gp-bot'); if (bt && bt !== cr.botToken) o.botToken = bt;
+      var ci = val('gp-channel'); if (ci && ci !== cr.channelId) o.channelId = ci;
+    }
     else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); }
     return o;
   }
@@ -420,7 +496,11 @@
       if (!/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'Paste the full CAPI access token.']);
       if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(o.botToken)) errs.push(['botToken', 'The bot token looks wrong (123456789:ABC...).']);
       if (!/^-100\d{6,14}$/.test(o.channelId)) errs.push(['channelId', 'Channel ID must start with -100 followed by digits.']);
-    } else if (o.capiToken && !/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'The new token looks incomplete.']);
+    } else {
+      if (o.capiToken && !/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'The new token looks incomplete.']);
+      if (o.botToken && !/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(o.botToken)) errs.push(['botToken', 'The bot token looks wrong (123456789:ABC...).']);
+      if (o.channelId && !/^-100\d{6,14}$/.test(o.channelId)) errs.push(['channelId', 'Channel ID must start with -100 followed by digits.']);
+    }
     if (o.testEventCode && !/^[A-Za-z0-9_-]{3,40}$/.test(o.testEventCode)) errs.push(['testEventCode', 'Test Event Code looks wrong (example: TEST12345).']);
     if (o.pageName.length > 60) errs.push(['pageName', 'Landing page name can be up to 60 characters.']);
     if (o.channelName.length < 2 || o.channelName.length > 60) errs.push(['channelName', 'Name must be 2 to 60 characters.']);
@@ -457,7 +537,7 @@
       return step.then(function () { return id; });
     }).then(function (id) {
       if (!edit) { try { window.dispatchEvent(new CustomEvent('gdx-wallet-changed')); } catch (e2) { /* ignore */ } }
-      toast(edit ? 'Changes saved. The public page is updated.' : 'Your landing page is ready!', 'ok');
+      toast(edit ? (o.botToken || o.channelId ? 'Saved. Bot / channel verified and connected.' : 'Changes saved. The public page is updated.') : 'Your landing page is ready!', 'ok');
       if (warn) setTimeout(function () { toast(warn, 'err'); }, 1200);
       goDetail(id, !edit);
     }).catch(function (e) {
@@ -570,6 +650,41 @@
   }
 
   // Your Landing Pages: totals + searchable list. Each entry: name, channel, design, status, Edit, Analytics.
+  // ---------- date-range analytics dashboard (cards + 4 charts), shared by "Your Landing Pages" and a single page ----------
+  // Everything shown comes from /api/.../range (real track_events + verified Telegram join_events). Nothing is estimated here.
+  function rangeDashboard(host, url, single) {
+    var U = window.GDXUI, st = { range: '7d', from: '', to: '' }, seq = 0;
+    host.innerHTML = '<div id="rd-bar"></div><div id="rd-cards"></div><div id="rd-charts"></div><div class="gx-note" id="rd-note"></div>';
+    var cards = host.querySelector('#rd-cards'), charts = host.querySelector('#rd-charts'), note = host.querySelector('#rd-note');
+    U.rangeBar(host.querySelector('#rd-bar'), st, load);
+    function load() {
+      var my = ++seq;
+      cards.innerHTML = U.skeleton(5); charts.innerHTML = '';
+      api(url + '?' + U.rangeQuery(st)).then(function (d) { if (my === seq && host.isConnected) draw(d); })
+        .catch(function (e) { if (my !== seq) return; cards.innerHTML = '<div class="gp-ok bad">' + esc(errText(e)) + '</div><button type="button" class="gp-btn sm ghost" id="rd-retry" style="margin-top:8px">TRY AGAIN</button>'; var r = host.querySelector('#rd-retry'); if (r) r.addEventListener('click', load); });
+    }
+    function draw(d) {
+      var t = d.totals;
+      var first = single ? { icon: 'eye', label: 'Page Views', value: U.n(t.pageViews), color: '#38bdf8', sub: 'Every load of the page' }
+        : { icon: 'pages', label: 'Active Pages', value: U.n(d.pages.active) + '<em> / ' + U.n(d.pages.total) + '</em>', color: '#38bdf8', sub: 'Live landing pages' };
+      cards.innerHTML = '<div class="gx-cards five">' +
+        U.card(first) +
+        U.card({ icon: 'users', label: 'Total Visitors', value: U.n(t.visitors), color: '#8b7bff', sub: 'Unique visitors in this period' }) +
+        U.card({ icon: 'click', label: 'Total Clicks', value: U.n(t.clicks), color: '#f59e0b', sub: 'JOIN button taps' }) +
+        U.card({ icon: 'join', label: 'Real Join Requests', value: U.n(t.joinRequests), color: '#22c55e', sub: 'Verified Telegram requests' }) +
+        U.card({ icon: 'left', label: 'Clicked But Left', value: U.n(t.clickedButLeft), color: '#f87171', sub: t.clickedPending ? U.n(t.clickedPending) + ' more still within the ' + d.leftWindowMinutes + '-min window' : 'No join request after ' + d.leftWindowMinutes + ' min', wide: true }) + '</div>';
+      var s = d.series;
+      var hosts = ['visitors', 'clicks', 'joins', 'left'].map(function (k) { var x = document.createElement('div'); x.setAttribute('data-c', k); return x; });
+      charts.innerHTML = ''; hosts.forEach(function (x) { charts.appendChild(x); });
+      U.lineChart(hosts[0], { title: 'Visitors over time', series: [{ key: 'visitors', label: 'Visitors', color: '#8b7bff' }], data: s });
+      U.lineChart(hosts[1], { title: 'Clicks over time', series: [{ key: 'clicks', label: 'Clicks', color: '#f59e0b' }], data: s });
+      U.lineChart(hosts[2], { title: 'Real Join Requests over time', series: [{ key: 'joinRequests', label: 'Join requests', color: '#22c55e' }], data: s });
+      U.lineChart(hosts[3], { title: 'Clicked But Left over time', series: [{ key: 'clickedButLeft', label: 'Clicked but left', color: '#f87171' }], data: s });
+      note.innerHTML = esc(d.range.from) + ' &rarr; ' + esc(d.range.to) + ' &middot; ' + esc(d.timezone) + '. <b>Real Join Requests</b> are Telegram join requests received by the server through the unique invite links of your page; visits, clicks and link opens are never counted as joins. <b>Clicked But Left</b> = people who tapped JOIN but sent no join request within ' + d.leftWindowMinutes + ' minutes (counted once per person).';
+    }
+    load();
+  }
+
   function renderPages() {
     titleEl.textContent = 'YOUR LANDING PAGES';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
@@ -580,16 +695,11 @@
         h += '<div class="gp-empty">You have no landing pages yet.<br>Tap NEW LANDING PAGE, choose a design and press BUY NOW.</div>';
         body.innerHTML = h; $('gp-new').addEventListener('click', function () { push('designs', {}); }); return;
       }
-      h += '<div class="gp-hero"><small>JOIN REQUESTS &middot; ALL TIME</small><div class="gp-big">' + num(ov.totalJoins) + '</div>' +
-        '<div class="gp-sub" style="margin:2px 0 8px">' + num(ov.todayJoins) + ' today &middot; counted from real Telegram Join Requests</div>' + bars(ov.series) + '</div>';
-      h += '<div class="gp-grid" style="margin-bottom:12px">' +
-        '<div class="gp-tile"><small>ACTIVE PAGES</small><b>' + ov.activePages + '<em> / ' + ov.totalPages + '</em></b></div>' +
-        '<div class="gp-tile"><small>VISITORS</small><b>' + num(ov.visitors) + '</b></div>' +
-        '<div class="gp-tile"><small>CLICKS &middot; ALL TIME</small><b>' + num(ov.totalClicks) + '</b></div>' +
-        '<div class="gp-tile"><small>CONVERSION</small><b>' + rate(ov.conversionRate) + '</b></div></div>';
-      if (ov.best) h += '<div class="gp-tile" style="margin-bottom:12px;display:flex;align-items:center;gap:12px"><span style="font-size:24px">&#127942;</span><div style="min-width:0"><small>BEST PERFORMER</small><b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ov.best.name) + ' &middot; ' + num(ov.best.joins) + '</b></div></div>';
+      h += '<div id="gp-range"></div>';
+      if (ov.best) h += '<div class="gx-panel" style="display:flex;align-items:center;gap:12px"><span style="font-size:22px">&#127942;</span><div style="min-width:0"><small style="font-size:10px;font-weight:800;letter-spacing:.14em;color:#8b95b3">BEST PERFORMER (ALL TIME)</small><b style="font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(ov.best.name) + ' &middot; ' + num(ov.best.joins) + ' join requests</b></div></div>';
       h += '<div class="gp-h" style="margin:14px 0 8px">ALL PAGES</div><input type="text" id="gp-search" placeholder="Search pages..." autocomplete="off" style="margin-bottom:10px"><div id="gp-plist"></div>';
       body.innerHTML = h;
+      rangeDashboard($('gp-range'), '/api/landing-pages/range', false);
       $('gp-new').addEventListener('click', function () { push('designs', {}); });
       var max = 1; pages.forEach(function (p) { if (p.stats.joins > max) max = p.stats.joins; });
       function byId(id) { for (var i = 0; i < pages.length; i++) if (pages[i].id === id) return pages[i]; return null; }
@@ -618,24 +728,54 @@
     }).catch(function (e) { retryBox(renderPages, e); });
   }
 
-  // Design cards (all designs). PREVIEW never creates or buys anything; BUY NOW continues into the normal create flow with that design.
+  // ---- design thumbnails are real, scaled previews of the SAME renderer the published page uses (/preview/landing/:key).
+  // Each preview is a full web page, so they are mounted only while near the screen and removed again when far away:
+  // 30+ live iframes at once was the main reason this screen froze on average phones.
+  var thumbObs = null;
+  function thumbHtml(key) { return '<div class="gx-thumb" data-k="' + esc(key) + '"></div>'; }
+  function mountThumb(box) {
+    if (box.getAttribute('data-m')) return;
+    box.setAttribute('data-m', '1');
+    box.innerHTML = '<iframe src="/preview/landing/' + esc(box.getAttribute('data-k')) + '" sandbox="" tabindex="-1" title="Design preview"></iframe>';
+  }
+  function unmountThumb(box) { if (box.getAttribute('data-m')) { box.removeAttribute('data-m'); box.innerHTML = ''; } }
+  function watchThumbs(root) {
+    if (thumbObs) { thumbObs.disconnect(); thumbObs = null; }
+    var boxes = root.querySelectorAll('.gx-thumb[data-k]');
+    if (!('IntersectionObserver' in window)) { for (var i = 0; i < Math.min(boxes.length, 4); i++) mountThumb(boxes[i]); return; }
+    thumbObs = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) mountThumb(e.target); else unmountThumb(e.target); }); }, { root: body, rootMargin: '300px 0px' });
+    boxes.forEach(function (bx) { thumbObs.observe(bx); });
+  }
+
+  // Selecting a design never buys anything. CONTINUE goes to the create form with ONLY that design.
   function buyDesign(key) {
     lastKey = key;
     api('/api/landing/select', { method: 'POST', body: { template: key } }).catch(function () { /* the selection is also sent with the form */ });
     push('form', { templateKey: key });
   }
-  function renderDesigns() {
+  function renderDesigns(args) {
     titleEl.textContent = 'CHOOSE A DESIGN';
-    var h = '<div class="gp-note">Pick a design. BUY NOW continues with that design; PREVIEW shows the full page. The page you publish looks exactly like its preview.</div><div class="gp-tcards">' +
+    // starts with NOTHING selected (the user must choose); coming back via CHANGE DESIGN keeps the design that was picked
+    var cur0 = args && args.current, chosen = cur0 && TEMPLATES.some(function (t) { return t.key === cur0; }) ? cur0 : '';
+    var h = '<div class="gp-note">Tap a design to select it. The page you publish looks exactly like its preview.</div><div class="gx-dgrid" id="gx-dg">' +
       TEMPLATES.map(function (t) {
-        return '<div class="gp-tcard"><div class="gp-thumb"><iframe src="/preview/landing/' + esc(t.key) + '" sandbox="" loading="lazy" tabindex="-1" title="' + esc(t.name) + '"></iframe></div>' +
-          '<b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span>' +
-          '<button type="button" class="gp-btn gold wide" data-buy="' + esc(t.key) + '" style="margin-top:10px">BUY NOW</button>' +
-          '<button type="button" class="gp-btn ghost wide" data-prev="' + esc(t.key) + '" style="margin-top:8px">PREVIEW</button></div>';
-      }).join('') + '</div>';
+        return '<div class="gx-dcard' + (t.key === chosen ? ' on' : '') + '" role="button" tabindex="0" data-pick="' + esc(t.key) + '" aria-pressed="' + (t.key === chosen) + '">' + thumbHtml(t.key) +
+          '<b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span><button type="button" class="gx-pv" data-prev="' + esc(t.key) + '">PREVIEW</button></div>';
+      }).join('') + '</div>' +
+      '<div class="gx-bar"><div><span id="gx-bsub">' + (chosen ? 'Selected design' : 'No design selected yet') + '</span><b id="gx-bname">' + esc(chosen ? tplName(chosen) : 'Tap a design above') + '</b></div><button type="button" class="gp-btn gold" id="gx-cont"' + (chosen ? '' : ' disabled') + '>CONTINUE</button></div>';
     body.innerHTML = h;
-    body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function () { push('preview', { key: b.getAttribute('data-prev') }); }); });
-    body.querySelectorAll('[data-buy]').forEach(function (b) { b.addEventListener('click', function () { buyDesign(b.getAttribute('data-buy')); }); });
+    watchThumbs(body);
+    function pick(k) {
+      chosen = k;
+      body.querySelectorAll('.gx-dcard').forEach(function (c) { var on = c.getAttribute('data-pick') === k; c.classList.toggle('on', on); c.setAttribute('aria-pressed', on); });
+      $('gx-bname').textContent = tplName(k); $('gx-bsub').textContent = 'Selected design'; $('gx-cont').disabled = false;
+    }
+    body.querySelectorAll('[data-pick]').forEach(function (c) {
+      c.addEventListener('click', function () { pick(c.getAttribute('data-pick')); });
+      c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(c.getAttribute('data-pick')); } });
+    });
+    body.querySelectorAll('[data-prev]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); push('preview', { key: b.getAttribute('data-prev') }); }); });
+    $('gx-cont').addEventListener('click', function () { if (chosen) buyDesign(chosen); });
   }
   function renderPreview(key) {
     titleEl.textContent = tplName(key).toUpperCase() + ' PREVIEW';
@@ -712,6 +852,7 @@
         '</div>';
 
 
+      h += '<div class="gp-h" style="margin:4px 0 8px">PERFORMANCE</div><div id="d-range"></div>';
       if (d.analytics) h += analyticsHtml(d.analytics);
       h += '<div class="gp-card"><div class="gp-h">BOT &amp; CHANNEL CONNECTION</div><div class="gp-sub" style="margin:0 0 8px">Bot <b>@' + esc(p.botUsername) + '</b> &middot; Channel <b>' + esc(p.channelTitle) + '</b> &middot; Webhook: <b>' + (p.webhookConnected ? 'connected' : 'not connected') + '</b></div><div id="d-conn"></div><button type="button" class="gp-btn sm ghost" id="d-check">CHECK CONNECTION</button></div>';
 
@@ -726,6 +867,7 @@
       h += '<div class="gp-row"><button type="button" class="gp-btn ghost" id="d-edit" style="flex:1">EDIT</button><button type="button" class="gp-btn ghost" id="d-pause" style="flex:1">' + (p.status === 'active' ? 'PAUSE' : 'RESUME') + '</button><button type="button" class="gp-btn red" id="d-del" style="flex:1">DELETE</button></div>';
       body.innerHTML = h;
 
+      rangeDashboard($('d-range'), '/api/projects/' + p.id + '/analytics-range', true);
       $('d-check').addEventListener('click', function () { checkConn(p); });
       $('d-copy').addEventListener('click', function () { copy(p.link); });
       if ($('d-share')) $('d-share').addEventListener('click', function () { shareLink(p.link, p.channelName); });

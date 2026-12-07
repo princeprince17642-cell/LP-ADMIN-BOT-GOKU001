@@ -227,6 +227,11 @@
         '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm ghost" id="u-copyid" style="flex:1">COPY ID</button>' + (u.telegramLink ? '<button type="button" class="gp-btn sm ghost" id="u-tg" style="flex:1">OPEN IN TELEGRAM</button>' : '') + '</div>' +
         '<div class="gp-sub" style="margin:10px 0 0">Status is worked out from this user&#39;s real landing pages. The database has no ban or suspension field.</div></div>';
 
+      h += '<div class="gp-card" id="u-bal"><div class="gp-h">ADJUST FUNDS</div><div class="gp-sub">Wallet: <b>' + money(u.balance) + '</b>. Every change is saved in the transaction history with your admin ID, the amount, the reason and the time.</div>' +
+        '<div class="gx-range" id="bal-dir"><button type="button" class="gx-rc on" data-d="add">+ Add funds</button><button type="button" class="gx-rc" data-d="deduct">&minus; Deduct funds</button></div>' +
+        '<label for="bal-amt">Amount (INR)</label><input type="text" id="bal-amt" inputmode="decimal" autocomplete="off" placeholder="e.g. 500"><div class="gp-err" data-err="amount"></div>' +
+        '<label for="bal-why">Reason <small>(required, saved in history)</small></label><input type="text" id="bal-why" maxlength="200" autocomplete="off" placeholder="e.g. Manual UPI top-up, ref 1234"><div class="gp-err" data-err="reason"></div>' +
+        '<div class="gp-err" id="bal-top" style="margin-top:8px"></div><button type="button" class="gp-btn gold wide" id="bal-go">APPLY CHANGE</button></div>';
       h += '<div class="gp-grid" style="margin-bottom:12px">' + tile('LANDING PAGES', n(t.pages), n(t.activePages) + ' active &middot; ' + n(t.pausedPages) + ' paused') + tile('VISITORS', n(t.visitors), n(t.views) + ' page views') + tile('JOIN NOW CLICKS', n(t.clicks)) +
         tile('JOIN REQUESTS', n(t.joinRequests), 'conversion ' + rate(t.conversionRate)) + tile('META SENT', n(t.capiSent)) + tile('META FAILED', n(t.capiFailed)) + '</div>';
 
@@ -248,6 +253,20 @@
         return '<div class="gp-code">' + esc(ADM[a.action] || a.action) + (a.landingPageId ? ' &middot; ' + esc(a.landingPageId) : '') + (a.details && a.details.fields ? '<br>Fields: ' + esc(a.details.fields.join(', ')) : '') + '<br><small style="color:#7f8cab">' + fmt(a.at) + '</small></div>'; }).join('') + '</details></div>';
       body.innerHTML = h;
       $('u-copyid').addEventListener('click', function () { copy(u.telegramId); });
+      var balDir = 'add';
+      body.querySelectorAll('#bal-dir [data-d]').forEach(function (b) { b.addEventListener('click', function () { balDir = b.getAttribute('data-d'); body.querySelectorAll('#bal-dir [data-d]').forEach(function (x) { x.classList.toggle('on', x === b); }); }); });
+      $('bal-go').addEventListener('click', function () {
+        var amt = val('bal-amt'), why = val('bal-why'), btn = this, ea = $('u-bal').querySelector('[data-err="amount"]'), er = $('u-bal').querySelector('[data-err="reason"]');
+        ea.textContent = ''; er.textContent = ''; $('bal-top').textContent = '';
+        if (!/^\d{1,9}(\.\d{1,2})?$/.test(amt) || !(Number(amt) > 0)) { ea.textContent = 'Enter an amount greater than 0 (max 2 decimals).'; return; }
+        if (why.length < 3) { er.textContent = 'Write a reason (at least 3 characters).'; return; }
+        confirmBox((balDir === 'add' ? 'Add ' : 'Deduct ') + '\u20B9' + amt + (balDir === 'add' ? ' to ' : ' from ') + (u.fullName || u.username || u.telegramId) + '?', function () {
+          btn.disabled = true; btn.innerHTML = '<span class="gp-spin"></span>';
+          api('/api/admin/users/' + encodeURIComponent(u.telegramId) + '/balance', { method: 'POST', body: { direction: balDir, amount: amt, reason: why } }).then(function (r) {
+            toast('Done. New balance \u20B9' + r.balanceAfter.toFixed(2), 'ok'); renderUser(args);
+          }).catch(function (e) { btn.disabled = false; btn.textContent = 'APPLY CHANGE'; (e.field === 'amount' ? ea : e.field === 'reason' ? er : $('bal-top')).textContent = errText(e); });
+        });
+      });
       if ($('u-tg')) $('u-tg').addEventListener('click', function () { openLink(u.telegramLink); });
       bindPageCards(d.pages);
     }).catch(function (e) { retryBox(function () { renderUser(args); }, e); });
@@ -361,7 +380,7 @@
   }
 
   // ---------- EDIT FORM ----------
-  var FIELD = { templateKey: 'ga-tpl', pageName: 'ga-pagename', channelName: 'ga-name', channelUrl: 'ga-channelurl', buttonText: 'ga-button', pixelId: 'ga-pixel', capiToken: 'ga-capi', testEventCode: 'ga-test', logo: 'ga-logo', status: 'ga-status' };
+  var FIELD = { templateKey: 'ga-tpl', pageName: 'ga-pagename', channelName: 'ga-name', channelUrl: 'ga-channelurl', buttonText: 'ga-button', pixelId: 'ga-pixel', capiToken: 'ga-capi', botToken: 'ga-bot', channelId: 'ga-channel', testEventCode: 'ga-test', logo: 'ga-logo', status: 'ga-status' };
   function val(id) { var x = $(id); return x ? x.value.trim() : ''; }
   function setErr(field, msg) {
     var m = body.querySelector('[data-err="' + field + '"]'), input = $(FIELD[field] || '');
@@ -381,7 +400,10 @@
     if (!args.draftValues) dropLogoPreview();        // coming back from PREVIEW CHANGES keeps what you typed (and the chosen logo)
     var f = Object.assign({}, p, args.draftValues || {});      // f = values shown in the form, p = the saved page
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
-    Promise.all([loadTemplates(), cfgLoad()]).then(function () {
+    Promise.all([loadTemplates(), cfgLoad(), args.cred ? Promise.resolve({ credentials: args.cred }) : api('/api/admin/landing-pages/' + encodeURIComponent(p.id) + '/credentials')]).then(function (rs) {
+      // The COMPLETE saved configuration (bot token, channel id, pixel, CAPI token, test code ...). Super Admin only; every reveal is audit-logged server side.
+      var cred = args.cred = rs[2].credentials;
+      var bv = f.botToken !== undefined ? f.botToken : cred.botToken, cv = f.channelId !== undefined ? f.channelId : cred.channelId, kv2 = f.capiToken !== undefined ? f.capiToken : cred.capiToken;
       var tplHtml = TEMPLATES.map(function (t) {
         return '<button type="button" class="gp-tpl' + (t.key === f.templateKey ? ' on' : '') + '" data-tpl="' + esc(t.key) + '"><b>' + esc(t.name) + '</b><span>' + esc(t.tagline) + '</span></button>';
       }).join('');
@@ -392,13 +414,18 @@
         '<label for="ga-name">Channel name <small>(shown on the page)</small></label><input type="text" id="ga-name" maxlength="60" autocomplete="off" value="' + esc(f.channelName) + '"><div class="gp-err" data-err="channelName"></div>' +
         '<label for="ga-button">Button text</label><input type="text" id="ga-button" maxlength="30" autocomplete="off" value="' + esc(f.buttonText) + '"><div class="gp-err" data-err="buttonText"></div>' +
         '<label for="ga-channelurl">Telegram channel link <small>(https://t.me/..., optional)</small></label><input type="url" id="ga-channelurl" maxlength="200" autocomplete="off" value="' + esc(f.channelUrl) + '" placeholder="https://t.me/yourchannel"><div class="gp-err" data-err="channelUrl"></div>' +
-        '<div class="gp-sub" style="margin:8px 0 0">The Join button always uses a fresh invite link that the page&#39;s bot creates for its connected channel (<span class="ga-mono">' + esc(p.channelId) + '</span>). The bot and channel connection cannot be changed here, same as for the owner.</div></div>';
+        '<div class="gp-sub" style="margin:8px 0 0">The Join button always uses a fresh invite link that the page&#39;s bot creates for its connected channel (<span class="ga-mono">' + esc(p.channelId) + '</span>). The bot and channel can be changed in the TELEGRAM BOT &amp; CHANNEL section below.</div></div>';
       h += '<div class="gp-card"><div class="gp-h">LOGO</div><label>Channel logo <small>(PNG, JPG or WebP, max 1 MB)</small></label>' +
         '<div class="gp-row" style="align-items:center"><div id="ga-logo-prev">' + (pendingLogo && logoObjUrl ? '<img src="' + logoObjUrl + '" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover">' : (removeLogo ? avatarOf({ channelName: f.channelName }, 64) : avatarOf(p, 64))) + '</div><div style="flex:1;display:flex;flex-direction:column;gap:8px"><button type="button" class="gp-btn sm ghost" id="ga-logo-btn">UPLOAD LOGO</button>' +
         (p.imageUrl && !removeLogo ? '<button type="button" class="gp-btn sm ghost" id="ga-logo-rm">REMOVE LOGO</button>' : '') + '</div></div><input type="file" id="ga-logo" accept="image/png,image/jpeg,image/webp" hidden><div class="gp-err" data-err="logo"></div><div class="gp-sub" id="ga-logo-note" style="margin:6px 0 0">The logo is saved when you press SAVE &amp; PUBLISH.</div></div>';
-      h += '<div class="gp-card"><div class="gp-h">META PIXEL &amp; TRACKING</div><div class="gp-sub">Saved tokens are encrypted and are never shown, not even to you.</div>' +
+      var U = window.GDXUI;
+      h += '<div class="gp-card"><div class="gp-h">TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Connected: bot <b>@' + esc(cred.botUsername) + '</b> (id <span class="ga-mono">' + esc(cred.botId) + '</span>) &middot; channel <b>' + esc(cred.channelTitle) + '</b>. Changing either is verified with Telegram first and the webhook is moved to the new bot automatically.</div>' +
+        (cred.botTokenUnreadable ? '<div class="gp-ok bad">The saved bot token cannot be decrypted (the encryption key changed?). Paste the bot token again to reconnect this page.</div>' : '') +
+        '<label for="ga-bot">Bot Token</label>' + U.secretField('ga-bot', bv, '123456789:ABC...') + '<div class="gp-err" data-err="botToken"></div>' +
+        '<label for="ga-channel">Channel ID</label><div class="gp-row"><input type="text" id="ga-channel" inputmode="numeric" autocomplete="off" value="' + esc(cv) + '" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="ga-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="ga-vres"></div></div>';
+      h += '<div class="gp-card"><div class="gp-h">META PIXEL &amp; TRACKING</div><div class="gp-sub">Shown to you as Super Admin. Handle with care.</div>' +
         '<label for="ga-pixel">Pixel ID</label><input type="text" id="ga-pixel" inputmode="numeric" autocomplete="off" value="' + esc(f.pixelId) + '"><div class="gp-err" data-err="pixelId"></div>' +
-        '<label for="ga-capi">New CAPI Access Token <small>(leave empty to keep the saved one)</small></label><input type="password" id="ga-capi" autocomplete="new-password" placeholder="Only if you want to replace it"><div class="gp-err" data-err="capiToken"></div>' +
+        '<label for="ga-capi">CAPI Access Token</label>' + (cred.capiTokenUnreadable ? '<div class="gp-ok bad">The saved token cannot be decrypted. Paste a new one.</div>' : '') + U.secretField('ga-capi', kv2, 'Conversions API token') + '<div class="gp-err" data-err="capiToken"></div>' +
         '<label for="ga-test">Test Event Code <small>(optional)</small></label><input type="text" id="ga-test" autocomplete="off" value="' + esc(f.testEventCode) + '"><div class="gp-err" data-err="testEventCode"></div>' +
         (cfg && cfg.turnstileAvailable ? '<label class="gp-check"><input type="checkbox" id="ga-ts"' + (f.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label>' : '') + '</div>';
       h += '<div class="gp-card"><div class="gp-h">PUBLISHING</div><label for="ga-status">Page status</label><select id="ga-status" class="ga-sel"><option value="active"' + (f.status === 'active' ? ' selected' : '') + '>Active (public link works)</option><option value="paused"' + (f.status === 'paused' ? ' selected' : '') + '>Paused (public link shows "Page not available")</option></select><div class="gp-err" data-err="status"></div></div>';
@@ -410,6 +437,16 @@
       body.querySelectorAll('[data-tpl]').forEach(function (b) {
         b.addEventListener('click', function () { body.querySelectorAll('[data-tpl]').forEach(function (x) { x.classList.remove('on'); }); b.classList.add('on'); });
       });
+      window.GDXUI.bindEyes(body);
+      $('ga-verify').addEventListener('click', function () {
+        clearErrors(); var bt = val('ga-bot'), ch = val('ga-channel'), btn = this, out = $('ga-vres');
+        if (!/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(bt)) { setErr('botToken', 'Enter the full bot token first.'); return; }
+        if (!/^-100\d{6,14}$/.test(ch)) { setErr('channelId', 'Channel ID must start with -100 followed by digits.'); return; }
+        btn.disabled = true; btn.innerHTML = '<span class="gp-spin"></span>';
+        api('/api/projects/verify-channel', { method: 'POST', body: { botToken: bt, channelId: ch } }).then(function (v) {
+          out.innerHTML = '<div class="gp-ok ' + (v.ready ? 'good' : 'warn') + '">Bot <b>@' + esc(v.botUsername) + '</b> &middot; Channel <b>' + esc(v.channelTitle) + '</b><br>' + (v.isAdmin ? '&#10003; Bot is admin' : '&#10007; Bot is NOT admin') + ' &middot; ' + (v.canInvite ? '&#10003; Can invite users' : '&#10007; Missing invite permission') + '</div>';
+        }).catch(function (e) { out.innerHTML = ''; setErr(e.field === 'botToken' ? 'botToken' : 'channelId', errText(e)); }).then(function () { btn.disabled = false; btn.textContent = 'VERIFY'; });
+      });
       $('ga-logo-btn').addEventListener('click', function () { $('ga-logo').click(); });
       $('ga-logo').addEventListener('change', function () { pickLogo(this); });
       if ($('ga-logo-rm')) $('ga-logo-rm').addEventListener('click', function () {
@@ -420,7 +457,6 @@
       $('ga-preview').addEventListener('click', function () {
         clearErrors(); var o = collect(p), errs = validate(o);
         if (errs.length) { showErrs(errs); return; }
-        delete o.capiToken;                                   // a typed token is never kept in memory beyond the form
         stack[stack.length - 1].args.draftValues = o;
         push('preview', { id: p.id, draft: previewBody(o), logoPending: !!pendingLogo || removeLogo });
       });
@@ -449,7 +485,10 @@
       buttonText: val('ga-button'), pixelId: val('ga-pixel'), testEventCode: val('ga-test'), status: val('ga-status') || p.status
     };
     if ($('ga-ts')) o.turnstileEnabled = !!$('ga-ts').checked;      // only sent when the control exists, so nothing is changed silently
-    var tk = val('ga-capi'); if (tk) o.capiToken = tk;
+    var cr = (stack[stack.length - 1].args || {}).cred || {};
+    var tk = val('ga-capi'); if (tk && tk !== cr.capiToken) o.capiToken = tk;       // only real changes are sent (no needless Meta / Telegram calls)
+    var bt = val('ga-bot'); if (bt && bt !== cr.botToken) o.botToken = bt;
+    var ci = val('ga-channel'); if (ci && ci !== cr.channelId) o.channelId = ci;
     return o;
   }
   function previewBody(o) { return { templateKey: o.templateKey, pageName: o.pageName, channelName: o.channelName, channelUrl: o.channelUrl, buttonText: o.buttonText }; }
@@ -457,6 +496,8 @@
     var errs = [];
     if (!/^\d{8,20}$/.test(o.pixelId)) errs.push(['pixelId', 'Pixel ID must be 8 to 20 digits.']);
     if (o.capiToken && !/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'The new token looks incomplete.']);
+    if (o.botToken && !/^\d{6,12}:[A-Za-z0-9_-]{30,50}$/.test(o.botToken)) errs.push(['botToken', 'The bot token looks wrong (123456789:ABC...).']);
+    if (o.channelId && !/^-100\d{6,14}$/.test(o.channelId)) errs.push(['channelId', 'Channel ID must start with -100 followed by digits.']);
     if (o.testEventCode && !/^[A-Za-z0-9_-]{3,40}$/.test(o.testEventCode)) errs.push(['testEventCode', 'Test Event Code looks wrong (example: TEST12345).']);
     if (o.pageName.length > 60) errs.push(['pageName', 'Landing page name can be up to 60 characters.']);
     if (o.channelName.length < 2 || o.channelName.length > 60) errs.push(['channelName', 'Channel name must be 2 to 60 characters.']);
@@ -535,5 +576,11 @@
     if (!tg || !tg.initData) { toast('Please open GDX STORE inside Telegram.', 'err'); return; }
     ensureDom(); stack = []; show(); push('home');
   }
-  window.GDXAdmin = { open: open };
+  // Entry points used by the central admin shell (admin-center-ui.js). z-index 96 keeps these screens above the shell (z 94).
+  function openAt(screen, args) {
+    if (!tg || !tg.initData) { toast('Please open GDX STORE inside Telegram.', 'err'); return; }
+    ensureDom(); root.style.zIndex = '96'; stack = []; show(); push(screen, args || {});
+  }
+  window.GDXAdmin = { open: open, openUsers: function () { openAt('users'); }, openUser: function (id) { openAt('user', { id: id }); },
+    openPages: function (owner) { PS.owner = owner || ''; openAt('pages'); }, openPage: function (id) { openAt('page', { id: id }); } };
 })();

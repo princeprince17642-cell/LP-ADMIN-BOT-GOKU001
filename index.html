@@ -899,44 +899,15 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
         </button>
       </div>
 
-      <div class="panel" id="adminPanel" hidden>
-        <div class="panel-head">
-          <div class="panel-ico ico-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></div>
-          <div>
-            <div class="panel-title">ADMIN: CREATE GIFT CODE</div>
-            <div class="panel-sub">Leave the code empty to auto-generate one.</div>
-          </div>
-        </div>
-        <div class="admin-fields">
-          <input class="field full" id="adCode" type="text" placeholder="Code (optional)" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false">
-          <input class="field" id="adAmount" type="number" inputmode="decimal" placeholder="Amount (INR)" min="0" step="0.01">
-          <input class="field" id="adUses" type="number" inputmode="numeric" placeholder="Max uses" min="1" step="1" value="1">
-        </div>
-        <button class="btn-primary btn-gold btn-wide" id="adCreate" type="button">CREATE CODE</button>
-        <div class="msg" id="adMsg" hidden></div>
-      </div>
-
-      <div class="panel" id="adminPayPanel" hidden>
+      <div class="panel" id="adminCenterPanel" hidden>
         <div class="panel-head">
           <div class="panel-ico ico-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
           <div>
-            <div class="panel-title">ADMIN: PAYMENTS</div>
-            <div class="panel-sub">Review deposits, approve or reject, and see proofs.</div>
+            <div class="panel-title">GDX STORE ADMIN</div>
+            <div class="panel-sub">Deposits, gift codes, users, landing pages and daily statistics.</div>
           </div>
         </div>
-        <div class="msg err pay-pre" id="adminPayWarn" hidden></div>
-        <button class="btn-primary btn-wide" id="adminPayOpen" type="button">MANAGE DEPOSITS</button>
-      </div>
-
-      <div class="panel" id="adminUsersPanel" hidden>
-        <div class="panel-head">
-          <div class="panel-ico ico-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.2a3.2 3.2 0 010 5.6M18.5 14.4c1.6.8 2.5 2.7 2.5 5.6"/></svg></div>
-          <div>
-            <div class="panel-title">ADMIN: USERS &amp; LANDING PAGES</div>
-            <div class="panel-sub">See every user and edit any landing page.</div>
-          </div>
-        </div>
-        <button class="btn-primary btn-gold btn-wide" id="adminUsersOpen" type="button">OPEN SUPER ADMIN</button>
+        <button class="btn-primary btn-gold btn-wide" id="adminCenterOpen" type="button">MANAGE ADMIN</button>
       </div>
 
       <div class="acc-error" id="accError" hidden></div>
@@ -1564,6 +1535,14 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
   var projectsUiLoading = false;
   function loadProjectsUi(cb){
     if (window.GDXProjects) { cb(true); return; }
+    if (!window.GDXUI) {      // shared premium UI kit (styles, charts, date filters) must exist before projects-ui.js runs
+      var k = document.createElement('script');
+      k.src = '/ui-kit.js';
+      k.onload = function(){ loadProjectsUi(cb); };
+      k.onerror = function(){ cb(false); };
+      document.head.appendChild(k);
+      return;
+    }
     var existing = document.getElementById('projects-ui-script');
     if (existing && !projectsUiLoading) existing.parentNode.removeChild(existing);
     var s = document.createElement('script');
@@ -1593,23 +1572,25 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
   });
 
   // ----- SUPER ADMIN (admin-only panel; admin-ui.js is only fetched when the admin taps the button, and every /api/admin call is checked on the server) -----
-  var adminUsersBtn = document.getElementById('adminUsersOpen');
-  function loadAdminUi(cb){
-    if (window.GDXAdmin) { cb(true); return; }
+  // GDX STORE ADMIN: the ONLY admin entry. Scripts are fetched only when the admin taps the button; every /api/admin call is checked on the server.
+  function loadScript(id, src, ready, cb){
+    if (ready()) { cb(true); return; }
     var s = document.createElement('script');
-    s.id = 'admin-ui-script';
-    s.src = '/admin-ui.js';
-    s.onload = function(){ cb(!!window.GDXAdmin); };
+    s.id = id; s.src = src;
+    s.onload = function(){ cb(!!ready()); };
     s.onerror = function(){ cb(false); };
     document.head.appendChild(s);
   }
-  if (adminUsersBtn) adminUsersBtn.addEventListener('click', function(){
+  var adminCenterBtn = document.getElementById('adminCenterOpen');
+  if (adminCenterBtn) adminCenterBtn.addEventListener('click', function(){
     if (!isAdmin) return;
+    var btn = adminCenterBtn; btn.disabled = true;
+    function fail(){ btn.disabled = false; toast('The admin screens could not be loaded. Please try again.', 'err'); }
     loadProjectsUi(function(ok){
-      if (!ok) { toast('The admin screens could not be loaded. Please try again.', 'err'); return; }
-      loadAdminUi(function(ok2){
-        if (ok2) window.GDXAdmin.open();
-        else toast('The admin screens could not be loaded. Please try again.', 'err');
+      if (!ok) return fail();
+      loadScript('admin-center-script', '/admin-center-ui.js', function(){ return !!window.GDXAdminCenter; }, function(ok2){
+        btn.disabled = false;
+        if (ok2) window.GDXAdminCenter.open(); else fail();
       });
     });
   });
@@ -1941,11 +1922,8 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     document.getElementById('pId').textContent = String(u.id);
     isAdmin = !!u.isAdmin;
     document.getElementById('adminBadge').hidden = !isAdmin;
-    document.getElementById('adminPanel').hidden = !isAdmin;
+    document.getElementById('adminCenterPanel').hidden = !isAdmin;
     document.getElementById('ordAdmin').hidden = !isAdmin;
-    document.getElementById('adminPayPanel').hidden = !isAdmin;
-    document.getElementById('adminUsersPanel').hidden = !isAdmin;
-    if (isAdmin) loadAdminPayStatus();
     setGreeting(u.firstName || (u.username ? '@' + u.username : ''));
     setAvatar(document.getElementById('pImg'), u.photoUrl);
     setAvatar(document.getElementById('hImg'), u.photoUrl);
@@ -2030,20 +2008,6 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     } catch (e) { toast('Could not open the support link.', 'err'); }
   }
   document.querySelectorAll('.js-support').forEach(function(b){ b.addEventListener('click', openSupport); });
-
-  var adMsg = document.getElementById('adMsg');
-  var adCreate = document.getElementById('adCreate');
-  adCreate.addEventListener('click', function(){
-    var amount = document.getElementById('adAmount').value;
-    if (!amount) { setMsg(adMsg, 'Please enter an amount.', 'err'); return; }
-    adCreate.disabled = true;
-    api('/api/admin/gift-codes', { method: 'POST', body: {
-      code: document.getElementById('adCode').value, amount: amount, maxUses: document.getElementById('adUses').value } }).then(function(d){
-      setMsg(adMsg, 'Created: ' + d.code + ' (\u20B9' + formatINR(d.amount) + ', ' + d.maxUses + ' use' + (d.maxUses === 1 ? '' : 's') + ')', 'ok');
-      document.getElementById('adCode').value = '';
-      document.getElementById('adAmount').value = '';
-    }).catch(function(e){ setMsg(adMsg, friendlyError(e), 'err'); }).then(function(){ adCreate.disabled = false; });
-  });
 
   // =====================================================
   //  PAYMENTS: Add Funds, deposit detail, deposit history, admin payments
@@ -2450,6 +2414,7 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
   var adminUsdtAuto = false;
   function loadAdminPayStatus(){
     var node = document.getElementById('adminPayWarn');
+    if (!node) return;
     api('/api/admin/payments/config-status').then(function(d){
       var st = d.status, problems = [], info = [];
       adminUsdtAuto = !!(st.usdt_bep20 && st.usdt_bep20.auto);
@@ -2463,7 +2428,6 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
       node.hidden = false;
     }).catch(function(){});
   }
-  document.getElementById('adminPayOpen').addEventListener('click', openAdminPay);
   function openAdminPay(){
     showAcc('adminpay');
     var f = document.getElementById('adPayFilters'); f.textContent = '';

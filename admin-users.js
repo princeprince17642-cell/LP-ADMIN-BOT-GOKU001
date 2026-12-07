@@ -12,6 +12,7 @@
 const integ = require('./integrations');
 const { UserError } = integ;
 const { renderProjectPage, TEMPLATE_KEYS } = require('./landing-page');
+const adminCenter = require('./admin-center');
 
 const RE_PAGE = /^[a-f0-9]{16}$/;
 const RE_TGID = /^\d{1,18}$/;
@@ -368,6 +369,16 @@ function register(d) {
         });
     }));
 
+    // ----- FULL configuration of ANY page, including the saved Bot Token, Channel ID, Pixel, CAPI token and Test Event Code.
+    // Super Admin only (guard = Telegram login + ADMIN_TELEGRAM_ID). Never cached, never logged, and every reveal is written to the audit log
+    // (who, which page, which owner; never the token values themselves).
+    app.get('/api/admin/landing-pages/:id/credentials', ...guard(async (req, res) => {
+        d.needReady();
+        const p = await pageOf(req);
+        await audit(req, 'credentials_viewed', { targetUserId: p.owner_telegram_id, publicId: p.public_id });
+        res.json({ ok: true, credentials: d.credentialsView(p), ownerTelegramId: String(p.owner_telegram_id) });
+    }));
+
     // ----- preview (never tracked, works for paused pages too) -----
     app.get('/api/admin/landing-pages/:id/preview', ...guard(async (req, res) => {
         d.needReady();
@@ -388,16 +399,16 @@ function register(d) {
         const p = await pageOf(req);
         const prepared = await d.preparePatch(p, req.body);
         const patch = prepared.patch;
-        const updated = await store.updateByPublicId(p.public_id, patch);
+        const updated = await d.saveWithConnection(p, prepared, (pt) => store.updateByPublicId(p.public_id, pt));
         if (!updated) throw new UserError('Landing page not found.', null, 404);
-        const fields = Object.keys(patch).filter((k) => !/token/i.test(k));
+        const fields = d.changedFields(prepared);
         await store.addHistory(p.id, 'updated', { fields, by: 'admin' });
         await audit(req, 'landing_page_updated', { targetUserId: p.owner_telegram_id, publicId: p.public_id, details: { fields } });
 
         // Verification straight from PostgreSQL (a fresh read, not the UPDATE's return value) + the exact HTML the public route renders.
         const fresh = await store.getByPublicId(p.public_id);
-        const colOf = { templateKey: 'template_key', channelName: 'channel_name', channelUrl: 'channel_url', buttonText: 'button_text', imageUrl: 'image_url', pageName: 'page_name', status: 'status', testEventCode: 'test_event_code', pixelId: 'pixel_id', turnstileEnabled: 'turnstile_enabled', headline: 'headline' };
-        const same = (x, y) => (typeof y === 'boolean' ? !!x === y : x === y);
+        const colOf = { templateKey: 'template_key', channelName: 'channel_name', channelUrl: 'channel_url', buttonText: 'button_text', imageUrl: 'image_url', pageName: 'page_name', status: 'status', testEventCode: 'test_event_code', pixelId: 'pixel_id', turnstileEnabled: 'turnstile_enabled', headline: 'headline', channelId: 'channel_id', botId: 'bot_id', botUsername: 'bot_username' };
+        const same = (x, y) => (typeof y === 'boolean' ? !!x === y : String(x) === String(y));
         const persisted = !!fresh && Object.keys(patch).every((k) => !colOf[k] || same(fresh[colOf[k]], patch[k]));
         const html = fresh ? renderProjectPage(fresh, renderOpts()) : '';
         res.json({
@@ -436,6 +447,9 @@ function register(d) {
         await audit(req, 'landing_page_logo_removed', { targetUserId: p.owner_telegram_id, publicId: p.public_id });
         res.json({ ok: true, project: pageView(row) });
     }));
+
+    // ----- GDX STORE ADMIN central dashboard (stats, gift codes, balance changes) -----
+    adminCenter.register(Object.assign({}, d, { audit, leftWindowMin: d.leftWindowMin, analyticsTz: d.analyticsTz }));
 
     return { admin };
 }

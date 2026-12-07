@@ -661,7 +661,7 @@ app.get('/api/deposits', requireTelegramAuth, async (req, res) => {
 });
 
 // Logged-in user's transaction history (latest 100).
-const CREDIT_TYPES = ['deposit', 'gift_code', 'refund', 'bonus'];
+const CREDIT_TYPES = ['deposit', 'gift_code', 'refund', 'bonus', 'admin_credit'];
 
 app.get('/api/transactions', requireTelegramAuth, async (req, res) => {
     if (!pool || !dbReady) {
@@ -1150,6 +1150,8 @@ const projects = projectsModule.setup(app, {
 });
 // Admin UI script (public file with no secrets: every admin API behind it is protected on the backend)
 app.get('/admin-ui.js', (req, res) => sendStatic(req, res, 'admin-ui.js', 'application/javascript; charset=utf-8'));
+app.get('/ui-kit.js', (req, res) => sendStatic(req, res, 'ui-kit.js', 'application/javascript; charset=utf-8'));
+app.get('/admin-center-ui.js', (req, res) => sendStatic(req, res, 'admin-center-ui.js', 'application/javascript; charset=utf-8'));
 // ---------- Payments (manual UPI + USDT BEP20). Additive module: see PAYMENTS.md ----------
 let paymentsReady = false;
 const paymentsService = createPaymentsService({

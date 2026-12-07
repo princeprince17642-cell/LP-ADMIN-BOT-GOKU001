@@ -9,7 +9,8 @@
     "test:e2e": "python3 tests/e2e-deposit.py",
     "staging:verify": "node scripts/staging-verify.js",
     "test:admin": "node --no-warnings tests/admin-run.js",
-    "test:admin-ui": "node --no-warnings tests/admin-ui-run.js"
+    "test:admin-ui": "node --no-warnings tests/admin-ui-run.js",
+    "test:center": "node --no-warnings --test tests/backend.test.js"
   },
   "dependencies": {
     "express": "^4.19.2",

@@ -14,6 +14,8 @@ const integ = require('./integrations');
 const { renderProjectPage, TEMPLATE_KEYS, BG_KEYS } = require('./landing-page');
 const { initProjectSchema } = require('./project-schema');
 const adminUsers = require('./admin-users');
+const adminCenter = require('./admin-center');
+const arange = require('./analytics-range');
 
 const { UserError, ATTR_KEYS } = integ;
 const { sha256 } = secure;
@@ -196,6 +198,16 @@ function validateProjectInput(body, partial, findTemplate) {
         const ch = clean(b.channelId, 30);
         if (!RE.channelId.test(ch)) bad('channelId', 'Channel ID must start with -100 followed by digits.');
         out.channelId = ch;
+    }
+    if (partial && has('botToken') && clean(b.botToken, 100)) {      // blank = keep the saved bot (changing it is re-verified + the webhook is moved)
+        const v = clean(b.botToken, 100);
+        if (!RE.botToken.test(v)) bad('botToken', 'The bot token looks wrong. It should look like 123456789:ABC... (copy it from @BotFather).');
+        out.botToken = v;
+    }
+    if (partial && has('channelId') && clean(b.channelId, 30)) {
+        const v = clean(b.channelId, 30);
+        if (!RE.channelId.test(v)) bad('channelId', 'Channel ID must start with -100 followed by digits.');
+        out.channelId = v;
     }
     if (need('channelName')) {
         const v = clean(b.channelName, 80);
@@ -385,7 +397,10 @@ function insertProjectRow(exec, p) {
 const PATCH_COLUMNS = { templateKey: 'template_key', channelName: 'channel_name', channelUrl: 'channel_url', headline: 'headline', buttonText: 'button_text',
     imageUrl: 'image_url', testEventCode: 'test_event_code', requireFbclid: 'require_fbclid',
     turnstileEnabled: 'turnstile_enabled', status: 'status', theme: 'theme', content: 'content',
-    pageName: 'page_name', pixelId: 'pixel_id', capiTokenEnc: 'capi_token_enc' };
+    pageName: 'page_name', pixelId: 'pixel_id', capiTokenEnc: 'capi_token_enc',
+    // connection columns: only ever written by saveWithConnection() after the bot/channel were re-verified with Telegram
+    botTokenEnc: 'bot_token_enc', botId: 'bot_id', botUsername: 'bot_username', channelId: 'channel_id', channelTitle: 'channel_title',
+    webhookSecretHash: 'webhook_secret_hash' };
 
 function createPgStore(getPool) {
     const q = (text, params) => getPool().query(text, params);
@@ -397,6 +412,10 @@ function createPgStore(getPool) {
                 `SELECT p.*, COALESCE((SELECT SUM(join_requests) FROM project_stats_daily s WHERE s.project_id = p.id), 0) AS total_joins
                  FROM projects p WHERE p.owner_telegram_id = $1 ORDER BY p.created_at DESC`, [ownerId]);
             return r.rows;
+        },
+        async pageCounts(ownerId) {
+            const r = await one(`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'active') AS active FROM projects WHERE owner_telegram_id = $1`, [ownerId]);
+            return { total: Number(r.total), active: Number(r.active) };
         },
         getOwned: (publicId, ownerId) => one(`SELECT * FROM projects WHERE public_id = $1 AND owner_telegram_id = $2`, [publicId, ownerId]),
         getByPublicId: (publicId) => one(`SELECT * FROM projects WHERE public_id = $1`, [publicId]),
@@ -646,7 +665,7 @@ function createPgStore(getPool) {
         // Per-landing-page analytics. EVERY query is filtered by project_id (callers resolve it through owner checks).
         async getAnalytics(projectId, tz) {
             const D = `(date_trunc('day', NOW() AT TIME ZONE $2::text) AT TIME ZONE $2::text)`;
-            const ev = await one(
+            const evP = one(
                 `SELECT COUNT(*) FILTER (WHERE kind = 'view') AS page_views,
                         COUNT(DISTINCT visitor_id) AS unique_visitors,
                         COUNT(*) FILTER (WHERE kind = 'click') AS join_clicks,
@@ -654,7 +673,7 @@ function createPgStore(getPool) {
                         COUNT(DISTINCT visitor_id) FILTER (WHERE created_at >= ${D}) AS today_unique_visitors,
                         COUNT(*) FILTER (WHERE kind = 'click' AND created_at >= ${D}) AS today_join_clicks
                  FROM track_events WHERE project_id = $1`, [projectId, tz]);
-            const jr = await one(
+            const jrP = one(
                 `SELECT COUNT(*) AS join_requests,
                         COUNT(*) FILTER (WHERE created_at >= ${D}) AS today_join_requests,
                         COUNT(*) FILTER (WHERE status = 'sent') AS capi_sent,
@@ -667,7 +686,7 @@ function createPgStore(getPool) {
             //   joined  = has a Join Request matched to them (at ANY time: a late request is never "left"),
             //   left    = no Join Request and the last click is older than the attribution window,
             //   pending = no Join Request yet but still inside the window (could still arrive).
-            const clk = await one(
+            const clkP = one(
                 `WITH c AS (SELECT visitor_id, MAX(created_at) AS last_click FROM track_events
                             WHERE project_id = $1 AND kind = 'click' GROUP BY visitor_id),
                       s AS (SELECT c.visitor_id, c.last_click,
@@ -679,32 +698,36 @@ function createPgStore(getPool) {
                         COUNT(*) FILTER (WHERE NOT joined AND last_click < NOW() - ($3::int * INTERVAL '1 minute')) AS left_n,
                         COUNT(*) FILTER (WHERE NOT joined AND last_click >= NOW() - ($3::int * INTERVAL '1 minute')) AS pending
                  FROM s`, [projectId, tz, LEFT_WINDOW_MIN]);
-            const other = await one(`SELECT COALESCE(SUM(unattributed_join_requests),0) AS n FROM project_stats_daily WHERE project_id = $1`, [projectId]);
+            const otherP = one(`SELECT COALESCE(SUM(unattributed_join_requests),0) AS n FROM project_stats_daily WHERE project_id = $1`, [projectId]);
 
+            // The 8 campaign breakdowns (2 queries each) used to run one after another (~16 round trips). They are independent: run them together.
             const breakdownRows = {};
-            for (const key of Object.keys(BREAKDOWN_DIMS)) {
+            const bdP = Promise.all(Object.keys(BREAKDOWN_DIMS).map(async (key) => {
                 const [idc, namec] = BREAKDOWN_DIMS[key];     // column names come from a fixed whitelist, never from the request
                 const kExpr = namec ? `COALESCE(NULLIF(v.${idc},''), NULLIF(v.${namec},''), '')` : `COALESCE(NULLIF(v.${idc},''), '')`;
                 const nExpr = namec ? `COALESCE(MAX(NULLIF(v.${namec},'')), '')` : `''`;
-                const a = (await q(
-                    `SELECT ${kExpr} AS k, ${nExpr} AS name,
-                            COUNT(*) FILTER (WHERE e.kind = 'view') AS visits,
-                            COUNT(*) FILTER (WHERE e.kind = 'click') AS clicks,
-                            COUNT(DISTINCT e.visitor_id) AS visitors
-                     FROM track_events e JOIN visitors v ON v.id = e.visitor_id
-                     WHERE e.project_id = $1 GROUP BY 1`, [projectId])).rows;
                 const jKey = namec
                     ? `COALESCE(NULLIF(j.attribution->>'${idc}',''), NULLIF(j.attribution->>'${namec}',''), '')`
                     : `COALESCE(NULLIF(j.attribution->>'${idc}',''), '')`;
                 const jn = namec ? `COALESCE(MAX(NULLIF(j.attribution->>'${namec}','')), '')` : `''`;
-                const b = (await q(
-                    `SELECT ${jKey} AS k, ${jn} AS name, COUNT(*) AS joins FROM join_events j WHERE j.project_id = $1 GROUP BY 1`, [projectId])).rows;
-                breakdownRows[key] = { a, b };
-            }
-
-            const recent = await this.getHistory(projectId, 25);
+                const [a, b] = await Promise.all([
+                    q(`SELECT ${kExpr} AS k, ${nExpr} AS name,
+                              COUNT(*) FILTER (WHERE e.kind = 'view') AS visits,
+                              COUNT(*) FILTER (WHERE e.kind = 'click') AS clicks,
+                              COUNT(DISTINCT e.visitor_id) AS visitors
+                       FROM track_events e JOIN visitors v ON v.id = e.visitor_id
+                       WHERE e.project_id = $1 GROUP BY 1`, [projectId]),
+                    q(`SELECT ${jKey} AS k, ${jn} AS name, COUNT(*) AS joins FROM join_events j WHERE j.project_id = $1 GROUP BY 1`, [projectId])
+                ]);
+                breakdownRows[key] = { a: a.rows, b: b.rows };
+            }));
+            // everything is awaited in ONE place: a failure in any query can never leave another promise rejecting unhandled
+            const [ev, jr, clk, other, recent] = await Promise.all([evP, jrP, clkP, otherP, this.getHistory(projectId, 25), bdP]);
             return shapeAnalytics({ tz, ev, jr, clk, other, breakdownRows, recent });
         },
+
+        // Date-range analytics (cards + daily series). Scope is always resolved by the caller: one project, one owner, or (admin) the platform.
+        getRangeAnalytics(scope, range, tz) { return arange.loadRange(q, scope, range, tz, LEFT_WINDOW_MIN); },
 
         // Account-level overview for "Your Landing Pages". Everything is scoped to ONE owner.
         async getOverview(ownerId, tz, days) {
@@ -1267,6 +1290,22 @@ function mount(app, ctx) {
     }));
 
     // Validation + Meta check shared by the owner PATCH and the admin PATCH, so both follow exactly the same rules.
+    // ---- credentials: what the OWNER (or the Super Admin) may read back. Never part of serialize(), never public, never cached, never logged. ----
+    function safeDecrypt(enc) { try { return enc ? secure.decrypt(enc) : ''; } catch (e) { return null; } }
+    function credentialsView(p) {
+        const bot = safeDecrypt(p.bot_token_enc), capi = safeDecrypt(p.capi_token_enc);
+        return {
+            id: p.public_id, pageName: p.page_name || '', channelName: p.channel_name, channelUrl: p.channel_url || '',
+            templateKey: p.template_key, theme: p.theme || {}, content: p.content || {}, imageUrl: p.image_url || '',
+            buttonText: p.button_text, headline: p.headline || '', turnstileEnabled: !!p.turnstile_enabled, status: p.status,
+            botToken: bot === null ? '' : bot, capiToken: capi === null ? '' : capi,
+            botTokenUnreadable: bot === null, capiTokenUnreadable: capi === null,       // key rotated / data damaged: tell the UI instead of failing silently
+            botId: String(p.bot_id), botUsername: p.bot_username || '', channelId: String(p.channel_id), channelTitle: p.channel_title || '',
+            pixelId: p.pixel_id, testEventCode: p.test_event_code || '', webhookConnected: !!p.webhook_set_at
+        };
+    }
+
+    // Validates the patch and, when the Telegram bot and/or channel changes, re-verifies it with Telegram BEFORE anything is saved.
     async function preparePatch(p, body) {
         const patch = validateProjectInput(body, true, ctx.findTemplate);
         if (patch.turnstileEnabled && !turnstileReady) patch.turnstileEnabled = false;
@@ -1278,17 +1317,116 @@ function mount(app, ctx) {
             if (patch.capiToken) patch.capiTokenEnc = secure.encrypt(patch.capiToken);
         }
         delete patch.capiToken;
-        return { patch, pixel };
+
+        let conn = null;
+        const oldToken = safeDecrypt(p.bot_token_enc);
+        const botChanged = !!patch.botToken && patch.botToken !== oldToken;
+        const channelChanged = !!patch.channelId && patch.channelId !== String(p.channel_id);
+        if (botChanged || channelChanged) {
+            const token = botChanged ? patch.botToken : oldToken;
+            if (!token) throw new UserError('The saved bot token cannot be read any more. Paste the bot token again to reconnect this page.', 'botToken', 400);
+            const channelId = channelChanged ? patch.channelId : String(p.channel_id);
+            const botId = token.split(':')[0];
+            if (botChanged) {
+                if (ctx.mainBotId && String(ctx.mainBotId) === botId) bad('botToken', 'This is the GDX admin bot. Every project must use its own separate bot from @BotFather.');
+                const holder = await store.botHolder(botId);
+                if (holder && holder.public_id !== p.public_id) {
+                    throw new UserError('This bot is already connected to another project. Use your own separate bot from @BotFather.', 'botToken', 409, 'bot_in_use');
+                }
+            }
+            if (channelChanged && !MULTI_PAGE_PER_CHANNEL) {
+                const ch = await store.channelHolder(p.owner_telegram_id, channelId);
+                if (ch && ch.public_id !== p.public_id) {
+                    throw new UserError(`This owner already has a landing page for that channel ("${ch.page_name || ch.channel_name}"). Edit that page instead.`, 'channelId', 409, 'channel_in_use');
+                }
+            }
+            const check = await integ.verifyBotAndChannel(token, channelId);
+            integ.assertBotReady(check);
+            if (check.bot.id !== botId) bad('botToken', 'This bot token is not valid.');
+            conn = { botChanged, channelChanged, token, oldToken, botId, botUsername: check.bot.username, channelId, channelTitle: check.chat.title };
+        }
+        delete patch.botToken; delete patch.channelId;
+        return { patch, pixel, conn };
     }
+
+    // Writes the patch. If the bot changed: the NEW bot's webhook is registered first, the row is updated in ONE statement, and only then is the
+    // old bot's webhook removed. If the row update fails, the new webhook is removed again, so the page keeps working on the old bot.
+    async function saveWithConnection(p, prepared, writeFn) {
+        const patch = prepared.patch, conn = prepared.conn;
+        let webhookSecret = null;
+        if (conn) {
+            if (conn.botChanged) {
+                webhookSecret = secure.randomToken(24);
+                try { await integ.setWebhook(conn.token, `${baseUrl}/api/tg/${p.public_id}`, webhookSecret); }
+                catch (e) { throw new UserError('Could not connect the new bot to this page: ' + scrubError(e) + ' Nothing was changed.', 'botToken', 502); }
+                patch.botTokenEnc = secure.encrypt(conn.token);
+                patch.botId = conn.botId; patch.botUsername = conn.botUsername; patch.webhookSecretHash = sha256(webhookSecret);
+            }
+            if (conn.channelChanged) { patch.channelId = conn.channelId; }
+            patch.channelTitle = conn.channelTitle;
+        }
+        let row;
+        try { row = await writeFn(patch); }
+        catch (e) {
+            if (conn && conn.botChanged) { try { await integ.deleteWebhook(conn.token); } catch (x) { /* best effort */ } }
+            if (e && e.code === '23505') {
+                if (/owner_channel/.test(String(e.constraint || ''))) throw new UserError('This owner already has a landing page for that channel.', 'channelId', 409, 'channel_in_use');
+                if (/bot/.test(String(e.constraint || ''))) throw new UserError('This bot is already connected to another project.', 'botToken', 409, 'bot_in_use');
+            }
+            throw e;
+        }
+        if (conn && conn.botChanged) {
+            try { await store.markWebhook(row.id); } catch (e) { /* webhook_set_at is informational */ }
+            if (conn.oldToken && conn.oldToken !== conn.token) { try { await integ.deleteWebhook(conn.oldToken); } catch (e) { /* the old bot may be gone; harmless */ } }
+        }
+        return row;
+    }
+    const changedFields = (prepared) => {
+        const f = Object.keys(prepared.patch).filter(k => !/token|webhook|^botId$|^botUsername$|^channelTitle$/i.test(k));
+        if (prepared.conn && prepared.conn.botChanged) f.push('botConnection');
+        if (prepared.conn && prepared.conn.channelChanged && !f.includes('channelId')) f.push('channelId');
+        return f;
+    };
+
+    app.get('/api/projects/:id/credentials', auth, handle(async (req, res) => {
+        needReady();
+        const p = await owned(req);          // 404 for anybody who is not the owner (never reveals that the page exists)
+        res.set('Cache-Control', 'no-store');
+        res.json({ ok: true, credentials: credentialsView(p) });
+    }));
 
     app.patch('/api/projects/:id', auth, handle(async (req, res) => {
         needReady();
         const p = await owned(req);
         const prepared = await preparePatch(p, req.body);
-        const patch = prepared.patch, pixel = prepared.pixel;
-        const row = await store.updateOwned(p.public_id, req.tgUser.id, patch);
-        await store.addHistory(p.id, 'updated', { fields: Object.keys(patch).filter(k => !/token/i.test(k)) });
-        res.json({ ok: true, project: serialize(row), pixelVerified: pixel ? pixel.verified : undefined, warning: pixel && pixel.warning ? pixel.warning : undefined });
+        const row = await saveWithConnection(p, prepared, (patch) => store.updateOwned(p.public_id, req.tgUser.id, patch));
+        await store.addHistory(p.id, 'updated', { fields: changedFields(prepared) });
+        res.set('Cache-Control', 'no-store');
+        res.json({ ok: true, project: serialize(row), pixelVerified: prepared.pixel ? prepared.pixel.verified : undefined, warning: prepared.pixel && prepared.pixel.warning ? prepared.pixel.warning : undefined });
+    }));
+
+    // ----- date-range analytics (Today / Yesterday / 7d / 30d / This month / Custom) -----
+    function rangeOf(req) {
+        try { return arange.resolveRange(req.query, ANALYTICS_TZ); }
+        catch (e) { if (e && e.isRangeError) throw new UserError(e.message, 'range', 400); throw e; }
+    }
+    app.get('/api/projects/:id/analytics-range', auth, handle(async (req, res) => {
+        needReady();
+        const p = await owned(req);
+        const range = rangeOf(req);
+        const data = await store.getRangeAnalytics(arange.SCOPE_PROJECT(p.id), range, ANALYTICS_TZ);
+        res.set('Cache-Control', 'private, max-age=15');
+        res.json(Object.assign({ ok: true, timezone: ANALYTICS_TZ, leftWindowMinutes: LEFT_WINDOW_MIN }, data));
+    }));
+    app.get('/api/landing-pages/range', auth, handle(async (req, res) => {
+        needReady();
+        const range = rangeOf(req);
+        const [data, pg] = await Promise.all([
+            store.getRangeAnalytics(arange.SCOPE_OWNER(req.tgUser.id), range, ANALYTICS_TZ),
+            store.pageCounts ? store.pageCounts(req.tgUser.id) : Promise.resolve({ total: 0, active: 0 })
+        ]);
+        res.set('Cache-Control', 'private, max-age=15');
+        res.json(Object.assign({ ok: true, timezone: ANALYTICS_TZ, leftWindowMinutes: LEFT_WINDOW_MIN, pages: { total: pg.total, active: pg.active } }, data));
     }));
 
     // ----- channel logo upload (PNG / JPEG / WebP, max 1 MB, stored in PostgreSQL, served from this app) -----
@@ -1416,7 +1554,8 @@ function mount(app, ctx) {
         adminUsers.register({
             app, auth, adminOnly: ctx.admin.requireAdmin, isAdminId: ctx.admin.isAdminId, store, getPool: ctx.getPool,
             serialize, pageUrl, preparePatch, validate: (b) => validateProjectInput(b, true, ctx.findTemplate), rawLogo, sniffImage,
-            logoMaxBytes: LOGO_MAX_BYTES, analyticsTz: ANALYTICS_TZ, mapHistory, needReady, handle, clientIp, log: logJson
+            logoMaxBytes: LOGO_MAX_BYTES, analyticsTz: ANALYTICS_TZ, mapHistory, needReady, handle, clientIp, log: logJson,
+            credentialsView, saveWithConnection, changedFields, leftWindowMin: LEFT_WINDOW_MIN
         });
     }
 
@@ -1476,6 +1615,8 @@ function setup(app, deps) {
                 await initProjectSchema(pool);
                 try { await adminUsers.initAdminSchema(pool); }      // one additive audit table; a failure here never affects the rest
                 catch (e) { console.error('Admin audit table setup failed (admin edits still work, they just are not logged):', scrubError(e)); }
+                try { await adminCenter.initCenterSchema(pool); }      // two nullable columns on transactions + indexes; additive only
+                catch (e) { console.error('Admin center schema setup failed (balance changes stay disabled until it succeeds):', scrubError(e)); }
                 const timer = setInterval(() => { api.retryPending().catch(() => {}); }, RETRY_POLL_MS);
                 timer.unref();
                 setTimeout(() => api.retryPending().catch(() => {}), 15000).unref();   // pick up anything left over from a restart
