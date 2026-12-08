@@ -323,6 +323,7 @@
     var h = '';
     var price = cfg && cfg.price ? Number(cfg.price) : 1499, bal = cfg && cfg.balance !== undefined ? Number(cfg.balance) : null;
     var broke = !edit && bal !== null && bal < price;
+    var refDisc = (cfg && cfg.referralDiscount) ? Number(cfg.referralDiscount) : 200, refApplied = '';
     var money = function (v) { return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var tplObj = null; TEMPLATES.forEach(function (t) { if (t.key === tpl) tplObj = t; });
     var tname = tplObj ? tplObj.name : tpl, ttag = tplObj ? tplObj.tagline : '';
@@ -335,6 +336,9 @@
         '<div class="gp-row" style="margin-top:auto;padding-top:10px"><button type="button" class="gp-btn sm ghost" id="gp-chg" style="flex:1">CHANGE DESIGN</button><button type="button" class="gp-btn sm ghost" id="gp-pvw" style="flex:1">PREVIEW</button></div></div></div>' +
         (bal !== null ? '<div class="gp-sub" style="margin:12px 0 0">Your wallet: <b>&#8377;' + money(bal) + '</b> &middot; charged once when the page is created.</div>' : '') +
         (broke ? '<div class="gp-ok warn" style="margin-top:10px;border-color:rgba(239,68,68,.5)">Not enough balance. Add &#8377;' + money(price - bal) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.</div>' : '') + '</div>';
+      h += '<div class="gp-card" id="gp-refcard"><div class="gp-h">REFERRAL CODE (OPTIONAL)</div><div class="gp-sub" style="margin:4px 0 8px">Have a friend\u2019s code? Get a fixed &#8377;' + refDisc + ' discount on this purchase.</div>' +
+        '<div class="gp-row"><input type="text" id="gp-ref" maxlength="20" placeholder="e.g. GDXA1234" autocomplete="off" style="flex:1"><button type="button" class="gp-btn sm ghost" id="gp-ref-apply">APPLY</button></div>' +
+        '<div class="gp-sub" id="gp-ref-msg" style="margin:8px 0 0"></div></div>';
       h += '<div class="gp-note">Fill the sections below. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted at rest.</div>';
     } else {
       h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">1</span>DESIGN</div><div class="gx-sel" style="margin-top:8px">' + thumbHtml(tpl) + '<div><label for="gp-tplsel" style="margin-top:0">Landing page design</label><select id="gp-tplsel">' +
@@ -411,6 +415,28 @@
       });
     }
     $('gp-submit').addEventListener('click', function () { submitForm(edit, p); });
+    if (!edit) {
+      var refBtn = $('gp-ref-apply'), refIn = $('gp-ref'), refMsg = $('gp-ref-msg');
+      var subBtn = $('gp-submit'), priceB = body.querySelector('.gx-price b');
+      function showPrice() {
+        var pay = price - (refApplied ? refDisc : 0);
+        if (priceB) priceB.innerHTML = (refApplied ? '<s style="opacity:.55;font-weight:500">&#8377;' + price.toLocaleString('en-IN') + '</s> ' : '') + '&#8377;' + pay.toLocaleString('en-IN');
+        var short = bal !== null && bal < pay;
+        subBtn.textContent = short ? 'NOT ENOUGH BALANCE' : 'CREATE LANDING PAGE - \u20B9' + pay.toLocaleString('en-IN');
+        subBtn.disabled = short; subBtn.style.opacity = short ? '.55' : '';
+      }
+      refBtn.addEventListener('click', function () {
+        var c = (refIn.value || '').trim().toUpperCase();
+        if (refApplied) { refApplied = ''; refIn.value = ''; refIn.disabled = false; refBtn.textContent = 'APPLY'; refMsg.textContent = ''; showPrice(); return; }
+        if (!c) { refMsg.style.color = '#f87171'; refMsg.textContent = 'Enter a referral code first.'; return; }
+        refBtn.disabled = true;
+        api('/api/earn/validate-code', { method: 'POST', body: { code: c } }).then(function (d) {
+          refApplied = c; refDisc = d.discount || refDisc; refIn.value = c; refIn.disabled = true; refBtn.textContent = 'REMOVE';
+          refMsg.style.color = '#34d399'; refMsg.textContent = 'Code applied: \u20B9' + refDisc + ' discount. You pay \u20B9' + (price - refDisc).toLocaleString('en-IN') + '.'; showPrice();
+        }).catch(function (e) { refMsg.style.color = '#f87171'; refMsg.textContent = errText(e); }).then(function () { refBtn.disabled = false; });
+      });
+    }
+    body._getRef = function () { return refApplied; };
   }
 
   // Checks the chosen file (type + size) and shows it before anything is saved.
@@ -485,7 +511,7 @@
       var bt = val('gp-bot'); if (bt && bt !== cr.botToken) o.botToken = bt;
       var ci = val('gp-channel'); if (ci && ci !== cr.channelId) o.channelId = ci;
     }
-    else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); }
+    else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); if (body._getRef && body._getRef()) o.referralCode = body._getRef(); }
     return o;
   }
 

@@ -485,32 +485,39 @@ function createPgStore(getPool) {
         },
         async deleteLogo(projectId) { await q(`DELETE FROM project_logos WHERE project_id = $1`, [projectId]); },
         insertProject: (p) => insertProjectRow({ query: q }, p),
+        async resolveReferral(ownerId, code) { return require('./earn').resolveReferral(getPool(), ownerId, code); },
+        async creditReferralCommission(orderId) { return require('./earn').creditCommissionTx(getPool(), orderId); },
         async getBalance(ownerId) {
             const r = await one(`SELECT balance FROM users WHERE telegram_id = $1`, [ownerId]);
             return r ? Number(r.balance) : 0;
         },
         // Creates the page AND charges the wallet in ONE transaction. The user row is locked, so two parallel requests can never
         // both spend the same money. If anything fails, nothing is charged and nothing is created.
-        async createPaidProject(p, price, serviceName) {
+        async createPaidProject(p, listPrice, serviceName, referralCode) {
             const db = await getPool().connect();
             try {
                 await db.query('BEGIN');
                 const u = await db.query(`SELECT balance FROM users WHERE telegram_id = $1 FOR UPDATE`, [p.ownerId]);
+                // Resell & Earn: the referral discount is decided HERE, on the server, inside the same locked transaction (one code per purchase).
+                const earnMod = require('./earn');
+                const referral = await earnMod.resolveReferral(db, p.ownerId, referralCode);
+                const price = Math.round((listPrice - (referral ? referral.discount : 0)) * 100) / 100;
                 const bal = u.rows.length ? Number(u.rows[0].balance) : 0;
-                if (bal < price) { await db.query('ROLLBACK'); return { insufficient: true, balance: bal }; }
+                if (bal < price) { await db.query('ROLLBACK'); return { insufficient: true, balance: bal, referralDiscount: Math.round((listPrice - price) * 100) / 100 }; }
                 const row = await insertProjectRow(db, p);
                 const upd = await db.query(`UPDATE users SET balance = balance - $1, updated_at = NOW() WHERE telegram_id = $2 AND balance >= $1 RETURNING balance`, [price, p.ownerId]);
-                if (!upd.rows.length) { await db.query('ROLLBACK'); return { insufficient: true, balance: bal }; }
+                if (!upd.rows.length) { await db.query('ROLLBACK'); return { insufficient: true, balance: bal, referralDiscount: Math.round((listPrice - price) * 100) / 100 }; }
                 const ord = await db.query(
                     `INSERT INTO orders (telegram_id, service_name, amount, status, note, project_id)
                      VALUES ($1, $2, $3, 'completed', 'Landing page created', $4) RETURNING id`, [p.ownerId, serviceName, price, row.id]);
                 const orderId = ord.rows[0].id;
+                await earnMod.recordOrderReferral(db, orderId, p.ownerId, referral);   // commission itself is credited only after the purchase fully succeeds
                 await db.query(
                     `INSERT INTO transactions (telegram_id, type, amount, status, balance_after, note, order_id)
                      VALUES ($1, 'purchase', $2, 'completed', $3, $4, $5)`,
                     [p.ownerId, price, upd.rows[0].balance, 'Order GDX-' + String(orderId).padStart(6, '0') + ': ' + serviceName, orderId]);
                 await db.query('COMMIT');
-                return { row, orderId, balance: Number(upd.rows[0].balance) };
+                return { row, orderId, balance: Number(upd.rows[0].balance), price, listPrice, referral: referral ? { code: referral.code, discount: referral.discount } : null };
             } catch (e) {
                 try { await db.query('ROLLBACK'); } catch (x) { /* ignore */ }
                 throw e;
@@ -525,6 +532,7 @@ function createPgStore(getPool) {
                 const o = await db.query(`UPDATE orders SET status = 'refunded', refunded_at = NOW(), updated_at = NOW(), note = 'Refunded: bot could not be connected'
                                           WHERE id = $1 AND telegram_id = $2 AND refunded_at IS NULL AND status = 'completed' RETURNING id`, [orderId, ownerId]);
                 if (o.rows.length) {
+                    await require('./earn').reverseCommissionForOrder(db, orderId, 'Purchase was refunded');
                     const upd = await db.query(`UPDATE users SET balance = balance + $1, updated_at = NOW() WHERE telegram_id = $2 RETURNING balance`, [price, ownerId]);
                     await db.query(`INSERT INTO transactions (telegram_id, type, amount, status, balance_after, note, order_id)
                                     VALUES ($1, 'refund', $2, 'completed', $3, $4, $5)`,
@@ -1119,7 +1127,7 @@ function mount(app, ctx) {
         let balance = 0;
         try { if (ctx.isDbReady()) balance = await store.getBalance(req.tgUser.id); } catch (e) { /* shown as 0, the server re-checks on create */ }
         res.json({ ok: true, encryptionReady: secure.isEncryptionReady(), turnstileAvailable: turnstileReady, maxProjects: MAX_PROJECTS_PER_USER, baseUrl: pageBase,
-            price: LANDING_PAGE_PRICE, balance });
+            price: LANDING_PAGE_PRICE, referralDiscount: require('./earn').REFERRAL_AMOUNT, balance });
     }));
 
     app.post('/api/projects/verify-channel', auth, handle(async (req, res) => {
@@ -1145,9 +1153,13 @@ function mount(app, ctx) {
             throw new UserError(`You can create up to ${MAX_PROJECTS_PER_USER} projects.`, null, 400);
         }
         // Cheap early check (before any call to Telegram/Meta). The REAL check is the locked one inside the payment transaction below.
+        const referralCode = clean(req.body && req.body.referralCode, 20);
+        let earlyPrice = LANDING_PAGE_PRICE;
+        try { const ref = await store.resolveReferral(ownerId, referralCode); if (ref) earlyPrice = LANDING_PAGE_PRICE - ref.discount; }
+        catch (e) { if (e && e.referral) throw new UserError(e.message, 'referralCode', e.status || 400, 'referral_invalid'); throw e; }
         const earlyBalance = await store.getBalance(ownerId);
-        if (earlyBalance < LANDING_PAGE_PRICE) {
-            throw new UserError('Not enough balance. A landing page costs \u20B9' + LANDING_PAGE_PRICE + ' and your wallet has \u20B9' + earlyBalance.toFixed(2) + '. Please add balance first.', null, 402, 'insufficient_balance');
+        if (earlyBalance < earlyPrice) {
+            throw new UserError('Not enough balance. This landing page costs \u20B9' + earlyPrice + ' and your wallet has \u20B9' + earlyBalance.toFixed(2) + '. Please add balance first.', null, 402, 'insufficient_balance');
         }
         const botIdFromToken = v.botToken.split(':')[0];
         if (ctx.mainBotId && String(ctx.mainBotId) === botIdFromToken) {
@@ -1174,7 +1186,7 @@ function mount(app, ctx) {
 
         const publicId = secure.randomToken(8);
         const webhookSecret = secure.randomToken(24);
-        let row, orderId, balanceAfter;
+        let row, orderId, balanceAfter, paidPrice = LANDING_PAGE_PRICE, usedReferral = null;
         const serviceName = 'Landing Page - ' + v.channelName;
         try {
             const made = await store.createPaidProject({
@@ -1184,12 +1196,13 @@ function mount(app, ctx) {
                 botTokenEnc: secure.encrypt(v.botToken), botId: botIdFromToken, botUsername: check.bot.username,
                 channelId: v.channelId, channelTitle: check.chat.title, webhookSecretHash: sha256(webhookSecret),
                 requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || ''
-            }, LANDING_PAGE_PRICE, serviceName);
+            }, LANDING_PAGE_PRICE, serviceName, referralCode);
             if (made.insufficient) {
-                throw new UserError('Not enough balance. A landing page costs \u20B9' + LANDING_PAGE_PRICE + ' and your wallet has \u20B9' + Number(made.balance).toFixed(2) + '. Please add balance first.', null, 402, 'insufficient_balance');
+                throw new UserError('Not enough balance. This landing page costs \u20B9' + (LANDING_PAGE_PRICE - (made.referralDiscount || 0)) + ' and your wallet has \u20B9' + Number(made.balance).toFixed(2) + '. Please add balance first.', null, 402, 'insufficient_balance');
             }
-            row = made.row; orderId = made.orderId; balanceAfter = made.balance;
+            row = made.row; orderId = made.orderId; balanceAfter = made.balance; paidPrice = made.price; usedReferral = made.referral;
         } catch (e) {
+            if (e && e.referral) throw new UserError(e.message, 'referralCode', e.status || 400, 'referral_invalid');
             if (e && e.code === '23505') {      // lost a race with another request: report the constraint that really fired (nothing was charged: same transaction)
                 if (/owner_channel/.test(String(e.constraint || ''))) throw new UserError('You already have a landing page for this channel.', 'channelId', 409, 'channel_in_use');
                 if (/bot/.test(String(e.constraint || ''))) throw new UserError('This bot is already connected to another project.', 'botToken', 409, 'bot_in_use');
@@ -1202,14 +1215,16 @@ function mount(app, ctx) {
             await integ.setWebhook(v.botToken, `${baseUrl}/api/tg/${publicId}`, webhookSecret);
             await store.markWebhook(row.id);
         } catch (e) {
-            try { await store.refundPaidProject(row.id, orderId, ownerId, LANDING_PAGE_PRICE, serviceName); }   // no half-created page and no lost money
+            try { await store.refundPaidProject(row.id, orderId, ownerId, paidPrice, serviceName); }   // no half-created page and no lost money
             catch (re) { logJson('refund_after_webhook_failure_failed', { project: publicId, owner: String(ownerId), order: String(orderId), message: scrubError(re) }); }
             throw new UserError('Could not connect your bot to this page: ' + scrubError(e) + ' You were not charged.', 'botToken', 502);
         }
+        // Purchase fully succeeded (paid + bot connected): NOW the referrer's fixed commission is credited. Idempotent; a sweeper retries if this fails.
+        if (usedReferral) { try { await store.creditReferralCommission(orderId); } catch (e) { logJson('referral_commission_failed', { order: String(orderId), message: scrubError(e) }); } }
         await store.addHistory(row.id, 'created', { channel: v.channelName });
         await store.addHistory(row.id, 'order_created', { orderId: String(orderId) });
         logJson('project_created', { project: publicId, owner: String(ownerId), template: v.templateKey });
-        res.json({ ok: true, project: serialize(row), balance: balanceAfter, price: LANDING_PAGE_PRICE, pixelVerified: pixel.verified, warning: pixel.warning || undefined });
+        res.json({ ok: true, project: serialize(row), balance: balanceAfter, price: paidPrice, listPrice: LANDING_PAGE_PRICE, referralDiscount: usedReferral ? usedReferral.discount : 0, pixelVerified: pixel.verified, warning: pixel.warning || undefined });
     }));
 
     app.get('/api/projects', auth, handle(async (req, res) => {

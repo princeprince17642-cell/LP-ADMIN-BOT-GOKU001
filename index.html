@@ -392,8 +392,8 @@ main{display:block;position:relative;padding:22px 16px calc(110px + env(safe-are
 .info-sec li{margin-bottom:7px}
 
 /* Floating bottom nav */
-nav{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;max-width:612px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);padding:6px;border-radius:24px;background:rgba(11,17,32,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.55),0 0 26px rgba(59,130,246,.16)}
-.pill{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/4);border-radius:18px;background:linear-gradient(to bottom,rgba(59,130,246,.28),rgba(59,130,246,.08));border:1px solid rgba(59,130,246,.45);box-shadow:0 0 20px rgba(59,130,246,.4);transition:transform .4s cubic-bezier(.4,.1,.2,1);pointer-events:none}
+nav{position:fixed;left:14px;right:14px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:50;max-width:612px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr);padding:6px;border-radius:24px;background:rgba(11,17,32,.92);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);box-shadow:0 10px 34px rgba(0,0,0,.55),0 0 26px rgba(59,130,246,.16)}
+.pill{position:absolute;top:6px;bottom:6px;left:6px;width:calc((100% - 12px)/5);border-radius:18px;background:linear-gradient(to bottom,rgba(59,130,246,.28),rgba(59,130,246,.08));border:1px solid rgba(59,130,246,.45);box-shadow:0 0 20px rgba(59,130,246,.4);transition:transform .4s cubic-bezier(.4,.1,.2,1);pointer-events:none}
 .pill::before{content:"";position:absolute;top:-1px;left:50%;width:46%;height:2px;transform:translateX(-50%);background:var(--blue);border-radius:2px;box-shadow:0 0 12px 2px var(--blue)}
 .tab{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 2px 8px;color:var(--muted);font-size:11px;font-weight:600;white-space:nowrap;transition:color .3s}
 .tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:filter .3s}
@@ -792,6 +792,12 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
   </section>
 
   <!-- ===================== ACCOUNT ===================== -->
+  <section class="view" id="earn">
+    <div class="sub-head"><div class="sub-title">Resell &amp; Earn</div>
+      <button class="refresh-btn" id="earnRefresh" type="button" aria-label="Refresh earnings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 11-3-6.7"/><path d="M21 4v5h-5"/></svg></button></div>
+    <div id="earnBox"></div>
+  </section>
+
   <section class="view" id="account">
 
     <div class="acc-sub" id="accMain">
@@ -890,6 +896,16 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
         <button class="menu-item" type="button" data-info="refund">
           <span class="panel-ico ico-refund"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg></span>
           <span class="menu-text">REFUND POLICY</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="menu-item" type="button" data-info="withdrawal">
+          <span class="panel-ico ico-refund"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="M8 11l4 4 4-4"/><path d="M5 20h14"/></svg></span>
+          <span class="menu-text">WITHDRAWAL POLICY</span>
+          <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="menu-item" type="button" data-info="terms">
+          <span class="panel-ico ico-refund"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 12h6M10 16h6"/></svg></span>
+          <span class="menu-text">TERMS &amp; CONDITIONS</span>
           <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </button>
         <button class="menu-item" type="button" data-info="about">
@@ -1006,6 +1022,7 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
   <button class="tab active" data-go="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>Home</button>
   <button class="tab" data-nav data-go="landing"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg>Landing Page</button>
   <button class="tab" data-go="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Orders</button>
+  <button class="tab" data-go="earn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 9a2.5 2 0 00-2.5-1.5c-1.4 0-2.5.8-2.5 2s1.1 1.7 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2A2.5 2 0 019.5 15M12 6v1.5M12 16.5V18"/></svg>Earn</button>
   <button class="tab" data-go="account"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>Account</button>
 </nav>
 <div class="ps-overlay" id="paySheet" role="dialog" aria-modal="true" aria-label="Payment"><div class="ps-sheet" id="paySheetBody"></div></div>
@@ -1314,7 +1331,7 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
 
   // ---------- Navigation + Telegram back button ----------
   var state = { view: 'home', acc: 'main', ord: 'list', modal: false };
-  var ids = ['home','landing','orders','account'];
+  var ids = ['home','landing','orders','earn','account'];
   var views = document.querySelectorAll('.view'), tabs = document.querySelectorAll('.tab'), pill = document.getElementById('pill');
   var subPages = { main: 'accMain', deposits: 'accDeposits', txns: 'accTxns', info: 'accInfo', addfunds: 'accAddFunds', adminpay: 'accAdminPay', admindep: 'accAdminDep' };
 
@@ -1355,6 +1372,7 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     tabs.forEach(function(t){ t.classList.toggle('active', t.dataset.go === id); });
     pill.style.transform = 'translateX(' + (ids.indexOf(id) * 100) + '%)';
     if (id === 'account') showAcc('main');
+    if (id === 'earn') loadEarn();
     if (id === 'orders') { showOrders('list'); loadOrders(); }
     if (id === 'landing' || id === 'home') layoutThumbs();
     refreshBack();
@@ -2658,6 +2676,7 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
           'Home gives you a quick overview and featured designs.',
           'Landing Page is where you preview and choose your landing page design.',
           'Orders shows all your orders and their status.',
+          'Earn shows your Resell & Earn commissions and withdrawals (separate from your wallet).',
           'Account has your wallet, history, gift codes and support.',
           'Use the bar at the bottom to switch between these sections.'
         ] },
@@ -2695,7 +2714,80 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
           'Users can use their refunded wallet balance to purchase other services or products available on GDX STORE.',
           'Refunds are credited to the GDX STORE wallet. Direct refunds to bank accounts or external payment methods are not provided under the standard wallet refund policy.',
           'If a refund is not credited automatically after an unsuccessful order, the user can contact customer support.'
-        ] }
+        ] },
+        { h: 'Deposit Policy', list: [
+          'Deposited funds are intended for eligible purchases within GDX STORE.',
+          'Deposited funds are non-withdrawable. You cannot request a cash withdrawal of your deposited balance.',
+          'Resell & Earn commissions are maintained separately from deposited funds.'
+        ] },
+        { h: 'Resell & Earn Policy', list: [
+          'Only genuine, verified Resell & Earn commissions are eligible for withdrawal.',
+          'Applying a referral code alone does not generate earnings.',
+          'The referral discount for the buyer and the commission for the referrer are each a fixed \u20B9200 per eligible landing page purchase. Each purchase can use only one referral code, and you cannot use your own code. A code can be used on several separate purchases.',
+          'Commission is credited only after a qualifying purchase is successfully completed and verified.',
+          'The minimum withdrawal amount is \u20B9500.',
+          'All withdrawal requests are subject to Admin verification and approval.',
+          'Fraudulent referrals, fake purchases, duplicate transactions and policy violations may result in commission reversal or withdrawal rejection, subject to the applicable policy.',
+          'If a purchase is refunded after its commission was already withdrawn, the case is recorded for admin review and further withdrawals are paused until it is resolved. Deposited funds are never used to recover a commission.'
+        ] },
+      ]
+    },
+    withdrawal: {
+      title: 'Withdrawal Policy',
+      icon: ['M12 3v12', 'M8 11l4 4 4-4', 'M5 20h14'],
+      intro: 'This policy explains which money can be withdrawn from GDX STORE.',
+      sections: [
+        { h: 'Deposit Policy', list: [
+          'Deposited funds are intended for eligible purchases within GDX STORE.',
+          'Deposited funds are non-withdrawable. You cannot request a cash withdrawal of your deposited balance.',
+          'Resell & Earn commissions are maintained separately from deposited funds.'
+        ] },
+        { h: 'Resell & Earn Policy', list: [
+          'Only genuine, verified Resell & Earn commissions are eligible for withdrawal.',
+          'Applying a referral code alone does not generate earnings.',
+          'The referral discount for the buyer and the commission for the referrer are each a fixed \u20B9200 per eligible landing page purchase. Each purchase can use only one referral code, you cannot use your own code, and a code can be used on separate purchases.',
+          'Commission is credited only after a qualifying purchase is successfully completed and verified.',
+          'The minimum withdrawal amount is \u20B9500.',
+          'All withdrawal requests are subject to Admin verification and approval.',
+          'Fraudulent referrals, fake purchases, duplicate transactions and policy violations may result in commission reversal or withdrawal rejection, subject to the applicable policy.',
+          'If a purchase is refunded after its commission was already withdrawn, the case is recorded for admin review and further withdrawals are paused until it is resolved. Deposited funds are never used to recover a commission.'
+        ] },
+        { h: 'Withdrawal Processing Policy', list: [
+          'You can withdraw only eligible Resell & Earn earnings.',
+          'UPI, USDT (BEP20) and USDT (TRC20) are the available withdrawal methods. Payouts are processed manually by Admin.',
+          'Expected processing time is within 24 hours after verification.',
+          'A rejected withdrawal request always has a recorded reason.',
+          'Reserved funds are returned to your available earnings balance when a request is rejected.'
+        ] },
+      ]
+    },
+    terms: {
+      title: 'Terms & Conditions',
+      icon: ['M7 3h8l4 4v14H7z', 'M15 3v4h4', 'M10 12h6M10 16h6'],
+      intro: 'Financial terms for deposits and Resell & Earn on GDX STORE.',
+      sections: [
+        { h: 'Deposit Policy', list: [
+          'Deposited funds are intended for eligible purchases within GDX STORE.',
+          'Deposited funds are non-withdrawable. You cannot request a cash withdrawal of your deposited balance.',
+          'Resell & Earn commissions are maintained separately from deposited funds.'
+        ] },
+        { h: 'Resell & Earn Policy', list: [
+          'Only genuine, verified Resell & Earn commissions are eligible for withdrawal.',
+          'Applying a referral code alone does not generate earnings.',
+          'The referral discount for the buyer and the commission for the referrer are each a fixed \u20B9200 per eligible landing page purchase. Each purchase can use only one referral code, you cannot use your own code, and a code can be used on separate purchases.',
+          'Commission is credited only after a qualifying purchase is successfully completed and verified.',
+          'The minimum withdrawal amount is \u20B9500.',
+          'All withdrawal requests are subject to Admin verification and approval.',
+          'Fraudulent referrals, fake purchases, duplicate transactions and policy violations may result in commission reversal or withdrawal rejection, subject to the applicable policy.',
+          'If a purchase is refunded after its commission was already withdrawn, the case is recorded for admin review and further withdrawals are paused until it is resolved. Deposited funds are never used to recover a commission.'
+        ] },
+        { h: 'Withdrawal Processing Policy', list: [
+          'You can withdraw only eligible Resell & Earn earnings.',
+          'UPI, USDT (BEP20) and USDT (TRC20) are the available withdrawal methods. Payouts are processed manually by Admin.',
+          'Expected processing time is within 24 hours after verification.',
+          'A rejected withdrawal request always has a recorded reason.',
+          'Reserved funds are returned to your available earnings balance when a request is rejected.'
+        ] },
       ]
     },
     about: {
@@ -2740,6 +2832,153 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     b.addEventListener('click', function(){ openInfo(b.dataset.info); });
   });
 
+  // =====================================================
+  //  RESELL & EARN  (completely separate from Account: own tab, own API, own ledgers)
+  // =====================================================
+  var earnBox = document.getElementById('earnBox');
+  var earnKey = '';
+  function newKey(){ return 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8); }
+  function inr(n){ return '\u20B9' + formatINR(n); }
+  function earnPanel(title){ var p = el('div', 'panel'); p.appendChild(el('div', 'sec-title', title)); return p; }
+  function earnRow(title, sub, amt, chip, note){
+    var row = el('div', 'row'); var main = el('div', 'row-main');
+    main.appendChild(el('div', 'row-title', title)); main.appendChild(el('div', 'row-date', sub));
+    if (note) { var nn = el('div', 'row-note', note); nn.style.whiteSpace = 'pre-wrap'; nn.style.overflow = 'visible'; nn.style.textOverflow = 'clip'; nn.style.wordBreak = 'break-all'; main.appendChild(nn); }
+    row.appendChild(main);
+    var side = el('div', 'row-side'); side.appendChild(el('div', 'row-amt', amt));
+    if (chip) side.appendChild(el('span', 'chip chip-' + chip.cls, chip.text));
+    row.appendChild(side); return row;
+  }
+  function loadEarn(){
+    earnBox.textContent = '';
+    if (!authed()) { earnBox.appendChild(emptyBox('Open inside Telegram', 'Resell & Earn is available inside the GDX STORE Telegram app.')); return; }
+    earnBox.appendChild(emptyBox('Loading', 'Please wait...'));
+    Promise.all([api('/api/earn/summary'), api('/api/earn/history'), api('/api/earn/withdrawals')]).then(function(r){
+      renderEarn(r[0].earn, r[1].items, r[2].withdrawals);
+    }).catch(function(e){ earnBox.textContent = ''; earnBox.appendChild(emptyBox('Could not load', friendlyError(e))); });
+  }
+  function renderEarn(s, hist, wds){
+    earnBox.textContent = '';
+    var card = el('div', 'balance-card');
+    card.appendChild(el('div', 'bal-label', 'AVAILABLE WITHDRAWABLE EARNINGS'));
+    var amt = el('div', 'bal-amount'); amt.appendChild(el('span', 'bal-cur', '\u20B9')); amt.appendChild(el('span', 'bal-num', formatINR(s.availableEarnings)));
+    card.appendChild(amt);
+    card.appendChild(el('div', 'bal-note', 'Only verified Resell & Earn commissions. Your deposit wallet is in Account and cannot be withdrawn.'));
+    earnBox.appendChild(card);
+
+    var st = el('div', 'stats'); st.style.marginTop = '14px';
+    [['TOTAL EARNINGS', inr(s.totalEarnings)], ['PENDING COMMISSIONS', inr(s.pendingCommissions)], ['TOTAL WITHDRAWN', inr(s.totalWithdrawn)],
+     ['REFERRED PURCHASES', s.referrals.purchases + ' (' + s.referrals.buyers + (s.referrals.buyers === 1 ? ' buyer)' : ' buyers)')]].forEach(function(x){
+      var t = el('div', 'st'); t.appendChild(el('div', 'st-label', x[0])); t.appendChild(el('div', 'st-val', x[1])); st.appendChild(t);
+    });
+    earnBox.appendChild(st);
+    if (s.reservedEarnings > 0) earnBox.appendChild(el('div', 'pay-hint', inr(s.reservedEarnings) + ' is reserved for withdrawal requests awaiting admin approval.'));
+
+    var rp = earnPanel('YOUR REFERRAL CODE');
+    rp.appendChild(el('div', 'bal-num', s.referralCode));
+    rp.appendChild(el('div', 'pay-hint', 'Share this code. Every time someone uses it on a separate landing page purchase, they get a fixed \u20B9' + s.buyerDiscount + ' discount and you earn a fixed \u20B9' + s.commissionAmount + ' once that purchase is verified. Enter a friend\u2019s code when you buy a landing page. You cannot use your own code.'));
+    var cp = el('button', 'btn-primary', 'COPY CODE'); cp.type = 'button';
+    cp.addEventListener('click', function(){ try { navigator.clipboard.writeText(s.referralCode); toast('Code copied', 'ok'); } catch (e) { toast('Copy: ' + s.referralCode); } });
+    rp.appendChild(cp);
+    earnBox.appendChild(rp);
+
+    var wp = earnPanel('WITHDRAW EARNINGS');
+    wp.appendChild(el('div', 'pay-hint', 'Minimum \u20B9' + s.minWithdrawal + '. Only Resell & Earn earnings can be withdrawn. Requests are verified by admin, usually within 24 hours.'));
+    var wb = el('button', 'btn-primary', 'REQUEST WITHDRAWAL'); wb.type = 'button';
+    if (!s.canWithdraw) { wb.disabled = true; wp.appendChild(wb); wp.appendChild(el('div', 'pay-hint', s.withdrawalsPaused ? 'Withdrawals are paused while an earlier commission is under review. Please contact support.' : 'Available once your withdrawable earnings reach \u20B9' + s.minWithdrawal + '.')); }
+    else {
+      var form = el('div'); form.hidden = true; form.style.marginTop = '12px';
+      var a = el('input', 'field'); a.type = 'number'; a.inputMode = 'decimal'; a.placeholder = 'Amount (min \u20B9' + s.minWithdrawal + ')'; a.min = s.minWithdrawal; a.step = '0.01';
+      var m = el('select', 'field'); m.style.marginTop = '8px';
+      s.methods.forEach(function(x){ var o = el('option', '', x.label); o.value = x.key; m.appendChild(o); });
+      var d = el('input', 'field'); d.style.marginTop = '8px'; d.placeholder = 'UPI ID';
+      var PH = { upi: 'UPI ID (name@bank)', usdt_bep20: 'USDT BEP20 wallet address (0x...)', usdt_trc20: 'USDT TRC20 wallet address (starts with T)' };
+      m.addEventListener('change', function(){ d.placeholder = PH[m.value] || 'Address'; });
+      var go2 = el('button', 'btn-primary', 'SUBMIT REQUEST'); go2.type = 'button'; go2.style.marginTop = '8px';
+      var msg = el('div', 'msg'); msg.hidden = true;
+      go2.addEventListener('click', function(){
+        go2.disabled = true;
+        api('/api/earn/withdraw', { method: 'POST', body: { amount: Number(a.value), method: m.value, destination: d.value.trim(), idempotencyKey: earnKey } })
+          .then(function(){ earnKey = newKey(); toast('Withdrawal requested', 'ok'); loadEarn(); })
+          .catch(function(e){ setMsg(msg, friendlyError(e), 'err'); go2.disabled = false; });
+      });
+      form.appendChild(a); form.appendChild(m); form.appendChild(d); form.appendChild(go2); form.appendChild(msg);
+      wb.addEventListener('click', function(){ if (!earnKey) earnKey = newKey(); form.hidden = !form.hidden; });
+      wp.appendChild(wb); wp.appendChild(form);
+    }
+    earnBox.appendChild(wp);
+
+    var hp = earnPanel('EARNINGS HISTORY');
+    if (!hist.length) hp.appendChild(el('div', 'pay-hint', 'No earnings yet. Commission appears after a referred purchase is completed and verified.'));
+    hist.forEach(function(h){ hp.appendChild(earnRow(h.type === 'commission' ? 'Commission' : 'Adjustment', formatDate(h.createdAt), (h.amount >= 0 ? '+' : '-') + inr(Math.abs(h.amount)), null, h.note)); });
+    earnBox.appendChild(hp);
+
+    var wh = earnPanel('WITHDRAWAL HISTORY');
+    if (!wds.length) wh.appendChild(el('div', 'pay-hint', 'No withdrawal requests yet.'));
+    wds.forEach(function(w){
+      var chip = w.status === 'approved' ? { cls: 'completed', text: 'APPROVED' } : w.status === 'rejected' ? { cls: 'failed', text: 'REJECTED' } : { cls: 'pending', text: 'PENDING' };
+      wh.appendChild(earnRow(w.methodLabel, formatDate(w.createdAt), inr(w.amount), chip, w.status === 'rejected' ? 'Reason: ' + w.rejectReason + ' (amount returned to your earnings)' : ''));
+    });
+    earnBox.appendChild(wh);
+    if (isAdmin) renderEarnAdmin();
+  }
+  function renderEarnAdmin(){
+    var ap = earnPanel('ADMIN: WITHDRAWAL REQUESTS'); earnBox.appendChild(ap);
+    ap.appendChild(el('div', 'pay-hint', 'Payouts are made manually. Check the network and address, pay outside the app, then approve.'));
+    api('/api/admin/earn/withdrawals?status=pending').then(function(d){
+      if (!d.withdrawals.length) ap.appendChild(el('div', 'pay-hint', 'No pending requests.'));
+      d.withdrawals.forEach(function(w){
+        var net = w.network ? 'Network: ' + w.network : 'UPI';
+        ap.appendChild(earnRow(inr(w.amount) + ' \u00B7 ' + w.methodLabel, (w.name || w.userId) + ' (' + w.userId + ') \u00B7 ' + formatDate(w.createdAt), '', null, net + '\nAddress: ' + w.destination));
+        if (w.openLiability > 0) ap.appendChild(el('div', 'msg err', 'Open commission review of ' + inr(w.openLiability) + ' for this user. Approval is blocked until it is resolved. You can still reject.'));
+        var why = el('input', 'field'); why.placeholder = 'Rejection reason (required to reject)';
+        var ok = el('button', 'btn-primary', 'APPROVE'); ok.type = 'button';
+        var no = el('button', 'btn-primary', 'REJECT'); no.type = 'button';
+        ok.addEventListener('click', function(){ confirmAction('Approve ' + inr(w.amount) + ' to ' + (w.network || 'UPI') + ' ' + w.destination + '? Pay it out first.', function(){
+          api('/api/admin/earn/withdrawals/' + w.id + '/approve', { method: 'POST', body: {} }).then(function(){ toast('Approved', 'ok'); loadEarn(); }).catch(function(e){ toast(friendlyError(e), 'err'); }); }); });
+        no.addEventListener('click', function(){
+          api('/api/admin/earn/withdrawals/' + w.id + '/reject', { method: 'POST', body: { reason: why.value } }).then(function(){ toast('Rejected', 'ok'); loadEarn(); }).catch(function(e){ toast(friendlyError(e), 'err'); }); });
+        ap.appendChild(why); ap.appendChild(ok); ap.appendChild(no);
+      });
+    }).catch(function(e){ ap.appendChild(el('div', 'pay-hint', friendlyError(e))); });
+
+    var lp = earnPanel('ADMIN: OPEN COMMISSION REVIEWS'); earnBox.appendChild(lp);
+    lp.appendChild(el('div', 'pay-hint', 'A refunded purchase whose commission was already paid out. The user\u2019s withdrawals are paused. Deposit balances are never touched.'));
+    api('/api/admin/earn/liabilities?status=open').then(function(d){
+      if (!d.liabilities.length) lp.appendChild(el('div', 'pay-hint', 'No open reviews.'));
+      d.liabilities.forEach(function(l){
+        lp.appendChild(earnRow(inr(l.alreadyPaidOut) + ' already paid out', (l.name || l.userId) + ' (' + l.userId + ') \u00B7 order #' + l.orderId + ' \u00B7 ' + formatDate(l.createdAt), inr(l.commissionAmount), null,
+          'Commission ' + inr(l.commissionAmount) + ', reversed from earnings ' + inr(l.reversedFromEarnings) + ', source: ' + l.source + '. ' + l.reason));
+        var note = el('input', 'field'); note.placeholder = 'Note (required)';
+        lp.appendChild(note);
+        [['offset', 'OFFSET FROM EARNINGS'], ['recovered_manually', 'MARK RECOVERED'], ['waived', 'WAIVE']].forEach(function(a){
+          var b = el('button', 'btn-primary', a[1]); b.type = 'button';
+          b.addEventListener('click', function(){
+            api('/api/admin/earn/liabilities/' + l.id + '/resolve', { method: 'POST', body: { action: a[0], note: note.value } }).then(function(){ toast('Review resolved', 'ok'); loadEarn(); }).catch(function(e){ toast(friendlyError(e), 'err'); });
+          });
+          lp.appendChild(b);
+        });
+      });
+    }).catch(function(e){ lp.appendChild(el('div', 'pay-hint', friendlyError(e))); });
+
+    var up = earnPanel('ADMIN: USER EARN LEDGER'); earnBox.appendChild(up);
+    var uid = el('input', 'field'); uid.placeholder = 'Telegram user ID'; uid.inputMode = 'numeric';
+    var ub = el('button', 'btn-primary', 'LOOK UP'); ub.type = 'button';
+    var out = el('div'); out.style.marginTop = '10px';
+    ub.addEventListener('click', function(){
+      out.textContent = '';
+      api('/api/admin/earn/users/' + encodeURIComponent(uid.value.trim())).then(function(d){
+        out.appendChild(el('div', 'pay-hint', 'Total ' + inr(d.balance.total) + ' \u00B7 Available ' + inr(d.balance.available) + ' \u00B7 Reserved ' + inr(d.balance.reserved) + ' \u00B7 Withdrawn ' + inr(d.balance.withdrawn) + ' \u00B7 Open review ' + inr(d.liability.amount)));
+        d.commissions.forEach(function(c){ out.appendChild(earnRow('Commission #' + c.id + ' (order #' + c.order_id + ')', formatDate(c.created_at), '+' + inr(c.amount), null, 'Buyer ' + c.referee_id)); });
+        d.reversals.forEach(function(r){ out.appendChild(earnRow('Reversal of #' + r.commission_id + ' [' + r.status.replace(/_/g, ' ') + ']', formatDate(r.created_at), inr(r.amount), null, 'from earnings ' + inr(r.covered_amount) + ', already paid ' + inr(r.uncovered_amount) + ', ' + r.source + ': ' + r.reason)); });
+        d.withdrawals.forEach(function(w){ out.appendChild(earnRow('Withdrawal #' + w.id + ' ' + w.methodLabel + ' [' + w.status + ']', formatDate(w.createdAt), inr(w.amount), null, w.destination)); });
+        d.audit.forEach(function(a){ out.appendChild(el('div', 'pay-hint', formatDate(a.created_at) + ' \u00B7 ' + a.action.replace(/_/g, ' '))); });
+      }).catch(function(e){ out.appendChild(el('div', 'pay-hint', friendlyError(e))); });
+    });
+    up.appendChild(uid); up.appendChild(ub); up.appendChild(out);
+  }
+
+  document.getElementById('earnRefresh').addEventListener('click', loadEarn);
   // ---------- Start ----------
   function accountOffline(){
     document.getElementById('balNum').textContent = '--';
