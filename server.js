@@ -11,7 +11,6 @@ const payCore = require('./payments-core');
 const { createPaymentsService } = require('./payments-service');
 const { migrate: migratePayments, createPgRepo } = require('./payments-repo-pg');
 const { registerPaymentRoutes } = require('./payments-routes');
-const earn = require('./earn');
 const app = express();
 app.set('trust proxy', 1);          // behind Railway's proxy: req.ip / rate limits / audit logs now see the real visitor, not the proxy
 app.disable('x-powered-by');
@@ -180,6 +179,7 @@ async function initDatabase() {
 
 // Creates the user on first visit, or refreshes their Telegram name/username.
 // "db" can be the pool or a client that is inside a transaction.
+const codeKnown = new Set();
 async function ensureUser(db, tgUser) {
     const result = await db.query(
         `INSERT INTO users (telegram_id, first_name, last_name, username)
@@ -192,6 +192,12 @@ async function ensureUser(db, tgUser) {
          RETURNING telegram_id, balance, total_bonus`,
         [tgUser.id, tgUser.first_name || '', tgUser.last_name || '', tgUser.username || '']
     );
+    // Every registered user automatically gets a unique Resell & Earn referral code (once; remembered in memory afterwards).
+    // Best effort: a problem here never blocks login, purchases or deposits.
+    if (!codeKnown.has(String(tgUser.id))) {
+        try { await require('./earn').createStore(() => db).ensureCode(tgUser.id); codeKnown.add(String(tgUser.id)); if (codeKnown.size > 50000) codeKnown.clear(); }
+        catch (e) { /* referral tables not ready yet; the code is created on the first Earn visit instead */ }
+    }
     return result.rows[0];
 }
 
@@ -808,26 +814,13 @@ app.post('/api/admin/orders/:id/status', requireTelegramAuth, requireAdmin, asyn
     if (!allowedFrom.length) return res.status(400).json({ ok: false, error: 'Invalid status.' });
 
     try {
-        // Status change + Resell & Earn commission (if the buyer was referred) happen in ONE transaction.
-        const db = await pool.connect();
-        try {
-            await db.query('BEGIN');
-            const r = await db.query(
-                `UPDATE orders SET status = $1, updated_at = NOW()
-                 WHERE id = $2 AND status = ANY($3::text[]) RETURNING id`,
-                [status, id, allowedFrom]
-            );
-            if (!r.rows.length) {
-                await db.query('ROLLBACK');
-                return res.status(409).json({ ok: false, error: 'Order not found, or its status can no longer be changed.' });
-            }
-            if (status === 'completed') await earn.creditCommissionForOrder(db, id);
-            await db.query('COMMIT');
-        } catch (e) {
-            try { await db.query('ROLLBACK'); } catch (x) { /* ignore */ }
-            throw e;
-        } finally {
-            db.release();
+        const r = await pool.query(
+            `UPDATE orders SET status = $1, updated_at = NOW()
+             WHERE id = $2 AND status = ANY($3::text[]) RETURNING id`,
+            [status, id, allowedFrom]
+        );
+        if (!r.rows.length) {
+            return res.status(409).json({ ok: false, error: 'Order not found, or its status can no longer be changed.' });
         }
         res.json({ ok: true });
     } catch (err) {
@@ -1164,6 +1157,8 @@ const projects = projectsModule.setup(app, {
 });
 // Admin UI script (public file with no secrets: every admin API behind it is protected on the backend)
 app.get('/admin-ui.js', (req, res) => sendStatic(req, res, 'admin-ui.js', 'application/javascript; charset=utf-8'));
+app.get('/earn-ui.js', (req, res) => sendStatic(req, res, 'earn-ui.js', 'application/javascript; charset=utf-8'));
+app.get('/admin-earn-ui.js', (req, res) => sendStatic(req, res, 'admin-earn-ui.js', 'application/javascript; charset=utf-8'));
 app.get('/ui-kit.js', (req, res) => sendStatic(req, res, 'ui-kit.js', 'application/javascript; charset=utf-8'));
 app.get('/admin-center-ui.js', (req, res) => sendStatic(req, res, 'admin-center-ui.js', 'application/javascript; charset=utf-8'));
 // ---------- Payments (manual UPI + USDT BEP20). Additive module: see PAYMENTS.md ----------
@@ -1184,15 +1179,6 @@ registerPaymentRoutes(app, {
     log: (evt, detail) => console.log(JSON.stringify({ evt, detail }))
 });
 
-// ---------- Resell & Earn (own ledgers; never touches the wallet balance). See RESELL_EARN.md ----------
-let earnReady = false;
-earn.registerEarnRoutes(app, {
-    pool, requireTelegramAuth, requireAdmin, ensureUser,
-    isReady: () => !!pool && dbReady && earnReady,
-    adminId: ADMIN_TELEGRAM_ID,
-    notify: (chatId, text) => tgCall('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true })
-});
-
 // Clean JSON errors (bad JSON body, oversized body...) instead of an HTML stack trace.
 app.use('/api', (req, res) => res.status(404).json({ ok: false, error: 'Not found' }));
 app.use((err, req, res, next) => {
@@ -1208,10 +1194,6 @@ app.listen(PORT, async () => {
 
     await initDatabase();
     if (pool && dbReady) {
-        try { await earn.migrate(pool); earnReady = true; console.log('Earn ready');
-            const sweep = () => earn.creditDueCommissions(pool).catch((e) => console.error('Earn sweep:', e.message));
-            sweep(); setInterval(sweep, 5 * 60 * 1000).unref(); }
-        catch (e) { console.error('Earn migration failed (Earn disabled, rest of app unaffected):', e.message); }
         try { await migratePayments(pool, (m) => console.error(m)); paymentsReady = true; console.log('Payments ready'); }
         catch (e) { console.error('Payments migration failed (payments disabled, rest of app unaffected):', e.message); }
     }

@@ -13,6 +13,7 @@ const integ = require('./integrations');
 const { UserError } = integ;
 const { renderProjectPage, TEMPLATE_KEYS } = require('./landing-page');
 const adminCenter = require('./admin-center');
+const earn = require('./earn');
 
 const RE_PAGE = /^[a-f0-9]{16}$/;
 const RE_TGID = /^\d{1,18}$/;
@@ -450,6 +451,8 @@ function register(d) {
 
     // ----- GDX STORE ADMIN central dashboard (stats, gift codes, balance changes) -----
     adminCenter.register(Object.assign({}, d, { audit, leftWindowMin: d.leftWindowMin, analyticsTz: d.analyticsTz }));
+    // ----- Resell & Earn: affiliates, referral purchases, commissions, withdrawals, fraud, audit (Super Admin only) -----
+    earn.registerAdmin(Object.assign({}, d, { log: d.log }), earn.createStore(d.getPool));
 
     return { admin };
 }

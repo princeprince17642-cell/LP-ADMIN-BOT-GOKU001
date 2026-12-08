@@ -32,7 +32,7 @@
   function fmt(iso) { var d = new Date(iso); return isNaN(d) ? '&mdash;' : esc(d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })); }
   function retry(host, fn, e) { host.innerHTML = '<div class="gx-empty">' + esc(errText(e)) + (e && e.status === 403 ? '<br>This area is only for the authorized admin.' : '') + '<br><br><button type="button" class="gp-btn sm ghost" data-retry>TRY AGAIN</button></div>'; host.querySelector('[data-retry]').addEventListener('click', fn); }
 
-  var TABS = [['dash', 'Dashboard'], ['pay', 'Payments'], ['gift', 'Gift Codes'], ['users', 'Users'], ['pages', 'Landing Pages']];
+  var TABS = [['dash', 'Dashboard'], ['pay', 'Payments'], ['gift', 'Gift Codes'], ['earn', 'Resell & Earn'], ['users', 'Users'], ['pages', 'Landing Pages']];
 
   function ensureDom() {
     if (root) return;
@@ -73,7 +73,7 @@
     if (sub && sub.type === 'gift') { titleEl.textContent = 'GIFT CODE'; return renderGiftDetail(sub.id); }
     titleEl.textContent = 'GDX STORE ADMIN';
     var v = shell();
-    ({ dash: renderDash, pay: renderPay, gift: renderGift, users: renderUsers, pages: renderPages }[tab])(v);
+    ({ dash: renderDash, pay: renderPay, gift: renderGift, earn: renderEarn, users: renderUsers, pages: renderPages }[tab])(v);
   }
 
   // ===================== A/E. DASHBOARD =====================
@@ -267,6 +267,16 @@
       $('gd-copy').addEventListener('click', function () { if (navigator.clipboard) navigator.clipboard.writeText(c.code).then(function () { toast('Copied', 'ok'); }); });
       $('gd-save').addEventListener('click', function () { var p = { maxUses: $('gd-max').value.trim() }; if ($('gd-amt')) p.amount = $('gd-amt').value.trim(); patch(p, this, 'SAVE CHANGES'); });
     }).catch(function (e) { retry(body, function () { renderGiftDetail(id); }, e); });
+  }
+
+  // ===================== RESELL & EARN (affiliates, referral purchases, commissions, withdrawals, fraud, audit) =====================
+  function renderEarn(v) {
+    if (window.GDXAdminEarn) return window.GDXAdminEarn.render(v);
+    v.innerHTML = U.skeleton(3);
+    var sc = document.createElement('script'); sc.src = '/admin-earn-ui.js';
+    sc.onload = function () { if (window.GDXAdminEarn && tab === 'earn' && v.isConnected) window.GDXAdminEarn.render(v); };
+    sc.onerror = function () { retry(v, function () { renderEarn(v); }, new Error('Could not load the Resell & Earn screens.')); };
+    document.head.appendChild(sc);
   }
 
   // ===================== C / D. USERS + LANDING PAGES (open the full admin editor) =====================

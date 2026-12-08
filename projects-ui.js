@@ -32,7 +32,7 @@
     { key: "newsprint", name: "Newsprint", tagline: "Editorial newspaper look, bold and clean" },
     { key: "carbon-steel", name: "Carbon Steel", tagline: "Graphite carbon with a hot orange accent" }
   ];
-  var FIELD_IDS = { templateKey: 'gp-tpl', pixelId: 'gp-pixel', capiToken: 'gp-capi', testEventCode: 'gp-test', botToken: 'gp-bot', channelId: 'gp-channel',
+  var FIELD_IDS = { referralCode: 'gp-ref', templateKey: 'gp-tpl', pixelId: 'gp-pixel', capiToken: 'gp-capi', testEventCode: 'gp-test', botToken: 'gp-bot', channelId: 'gp-channel',
     channelName: 'gp-name', pageName: 'gp-pagename', channelUrl: 'gp-channelurl', logo: 'gp-logo' };
 
   var AD_PARAMS = 'campaign_id={{campaign.id}}&campaign_name={{campaign.name}}&adset_id={{adset.id}}&adset_name={{adset.name}}&ad_id={{ad.id}}&ad_name={{ad.name}}&utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&utm_term={{adset.name}}';
@@ -309,6 +309,13 @@
         .catch(function (e) { retryBox(function () { renderForm(args); }, e); });
       return;
     }
+    if (!edit && !args.cfgDone) {
+      // the create form always starts from fresh price + wallet data (the balance changes after deposits and purchases), whichever screen led here
+      titleEl.textContent = 'CREATE YOUR PAGE';
+      body.innerHTML = window.GDXUI.skeleton(3);
+      loadCfg().then(function () { args.cfgDone = true; if (stack.length && stack[stack.length - 1].args === args) renderForm(args); });
+      return;
+    }
     var cred = args.cred || {};
     var tpl = edit ? p.templateKey : (args.templateKey || lastKey);
     lastKey = tpl;
@@ -323,7 +330,6 @@
     var h = '';
     var price = cfg && cfg.price ? Number(cfg.price) : 1499, bal = cfg && cfg.balance !== undefined ? Number(cfg.balance) : null;
     var broke = !edit && bal !== null && bal < price;
-    var refDisc = (cfg && cfg.referralDiscount) ? Number(cfg.referralDiscount) : 200, refApplied = '';
     var money = function (v) { return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
     var tplObj = null; TEMPLATES.forEach(function (t) { if (t.key === tpl) tplObj = t; });
     var tname = tplObj ? tplObj.name : tpl, ttag = tplObj ? tplObj.tagline : '';
@@ -335,10 +341,9 @@
         '<div class="gx-price"><span>Price</span><b>&#8377;' + price.toLocaleString('en-IN') + '</b></div>' +
         '<div class="gp-row" style="margin-top:auto;padding-top:10px"><button type="button" class="gp-btn sm ghost" id="gp-chg" style="flex:1">CHANGE DESIGN</button><button type="button" class="gp-btn sm ghost" id="gp-pvw" style="flex:1">PREVIEW</button></div></div></div>' +
         (bal !== null ? '<div class="gp-sub" style="margin:12px 0 0">Your wallet: <b>&#8377;' + money(bal) + '</b> &middot; charged once when the page is created.</div>' : '') +
-        (broke ? '<div class="gp-ok warn" style="margin-top:10px;border-color:rgba(239,68,68,.5)">Not enough balance. Add &#8377;' + money(price - bal) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.</div>' : '') + '</div>';
-      h += '<div class="gp-card" id="gp-refcard"><div class="gp-h">REFERRAL CODE (OPTIONAL)</div><div class="gp-sub" style="margin:4px 0 8px">Have a friend\u2019s code? Get a fixed &#8377;' + refDisc + ' discount on this purchase.</div>' +
-        '<div class="gp-row"><input type="text" id="gp-ref" maxlength="20" placeholder="e.g. GDXA1234" autocomplete="off" style="flex:1"><button type="button" class="gp-btn sm ghost" id="gp-ref-apply">APPLY</button></div>' +
-        '<div class="gp-sub" id="gp-ref-msg" style="margin:8px 0 0"></div></div>';
+        (broke ? '<div class="gp-ok warn" id="gp-lowwarn" style="margin-top:10px;border-color:rgba(239,68,68,.5)">Not enough balance. Add &#8377;' + money(price - bal) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.</div>' : '') + '</div>';
+      h += '<div class="gp-card" id="gp-refcard"><div class="gp-h"><span class="gx-step">&#8377;</span>REFERRAL CODE <small>(optional)</small></div><div class="gp-sub">Got a referral code? Enter it to get \u20B9' + (cfg && cfg.referralDiscount ? cfg.referralDiscount : 200) + ' off this purchase. A code can be used only once per purchase and you cannot use your own.</div>' +
+        '<div class="gp-row" style="margin-top:8px"><input type="text" id="gp-ref" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="GDX-XXXXXXXX" style="text-transform:uppercase"><button type="button" class="gp-btn sm" id="gp-ref-go">APPLY</button></div><div class="gp-err" data-err="referralCode"></div><div id="gp-ref-res"></div></div>';
       h += '<div class="gp-note">Fill the sections below. A <b>Subscribe</b> event is sent to Meta <b>only</b> when a visitor sends a Telegram <b>Join Request</b> through the unique link made by your page. Tokens are encrypted at rest.</div>';
     } else {
       h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">1</span>DESIGN</div><div class="gx-sel" style="margin-top:8px">' + thumbHtml(tpl) + '<div><label for="gp-tplsel" style="margin-top:0">Landing page design</label><select id="gp-tplsel">' +
@@ -401,6 +406,33 @@
       $('gp-logo-prev').innerHTML = avatar({ channelName: val('gp-name') || p.channelName }, 64);
       $('gp-logo-note').textContent = 'The logo will be removed when you save.'; setErr('logo', '');
     });
+    if (!edit) {
+      var refApplied = '';
+      var applyBtn = $('gp-ref-go'), refIn = $('gp-ref');
+      var showPrice = function (final, discount) {
+        var pb = body.querySelector('.gx-price b'); if (pb) pb.innerHTML = '&#8377;' + final.toLocaleString('en-IN') + (discount ? ' <s style="font-weight:400;font-size:12px;color:#7f8cab">&#8377;' + (final + discount).toLocaleString('en-IN') + '</s>' : '');
+      };
+      // the wallet check follows the price that will really be charged (discounted when a code is applied)
+      var syncBuy = function (final) {
+        var sb = $('gp-submit'); if (!sb || bal === null) return;
+        var low = bal < final; sb.disabled = low; sb.style.opacity = low ? '.55' : '';
+        var lw = $('gp-lowwarn'); if (lw) { lw.hidden = !low; if (low) lw.innerHTML = 'Not enough balance. Add &#8377;' + (final - bal).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' more (Account &gt; Add Funds) or redeem a gift code, then come back.'; }
+        sb.textContent = low ? 'NOT ENOUGH BALANCE' : 'CREATE LANDING PAGE - \u20B9' + final.toLocaleString('en-IN');
+      };
+      var clearRef = function () { refApplied = ''; $('gp-ref-res').innerHTML = ''; showPrice(price, 0); syncBuy(price); };
+      refIn.addEventListener('input', function () { if (refApplied) clearRef(); });
+      applyBtn.addEventListener('click', function () {
+        var v = refIn.value.trim(); clearErrors();
+        if (!v) { setErr('referralCode', 'Enter a referral code.'); return; }
+        applyBtn.disabled = true; applyBtn.innerHTML = '<span class="gp-spin"></span>';
+        api('/api/earn/validate-code', { method: 'POST', body: { code: v } }).then(function (r) {
+          refApplied = v; refIn.value = r.code; showPrice(r.finalPrice, r.discount); syncBuy(r.finalPrice);
+          $('gp-ref-res').innerHTML = '<div class="gp-ok good" style="margin-top:8px">&#10003; Code applied. You save \u20B9' + r.discount + '. You pay \u20B9' + r.finalPrice.toLocaleString('en-IN') + '.</div>';
+        }).catch(function (e) { clearRef(); setErr('referralCode', errText(e)); })
+          .then(function () { applyBtn.disabled = false; applyBtn.textContent = 'APPLY'; });
+      });
+      body.__ref = function () { return refApplied; };
+    }
     $('gp-verify').addEventListener('click', doVerify); $('gp-copyparams').addEventListener('click', function () { copy(AD_PARAMS); });
     window.GDXUI.bindEyes(body);
     watchThumbs(body);
@@ -415,28 +447,6 @@
       });
     }
     $('gp-submit').addEventListener('click', function () { submitForm(edit, p); });
-    if (!edit) {
-      var refBtn = $('gp-ref-apply'), refIn = $('gp-ref'), refMsg = $('gp-ref-msg');
-      var subBtn = $('gp-submit'), priceB = body.querySelector('.gx-price b');
-      function showPrice() {
-        var pay = price - (refApplied ? refDisc : 0);
-        if (priceB) priceB.innerHTML = (refApplied ? '<s style="opacity:.55;font-weight:500">&#8377;' + price.toLocaleString('en-IN') + '</s> ' : '') + '&#8377;' + pay.toLocaleString('en-IN');
-        var short = bal !== null && bal < pay;
-        subBtn.textContent = short ? 'NOT ENOUGH BALANCE' : 'CREATE LANDING PAGE - \u20B9' + pay.toLocaleString('en-IN');
-        subBtn.disabled = short; subBtn.style.opacity = short ? '.55' : '';
-      }
-      refBtn.addEventListener('click', function () {
-        var c = (refIn.value || '').trim().toUpperCase();
-        if (refApplied) { refApplied = ''; refIn.value = ''; refIn.disabled = false; refBtn.textContent = 'APPLY'; refMsg.textContent = ''; showPrice(); return; }
-        if (!c) { refMsg.style.color = '#f87171'; refMsg.textContent = 'Enter a referral code first.'; return; }
-        refBtn.disabled = true;
-        api('/api/earn/validate-code', { method: 'POST', body: { code: c } }).then(function (d) {
-          refApplied = c; refDisc = d.discount || refDisc; refIn.value = c; refIn.disabled = true; refBtn.textContent = 'REMOVE';
-          refMsg.style.color = '#34d399'; refMsg.textContent = 'Code applied: \u20B9' + refDisc + ' discount. You pay \u20B9' + (price - refDisc).toLocaleString('en-IN') + '.'; showPrice();
-        }).catch(function (e) { refMsg.style.color = '#f87171'; refMsg.textContent = errText(e); }).then(function () { refBtn.disabled = false; });
-      });
-    }
-    body._getRef = function () { return refApplied; };
   }
 
   // Checks the chosen file (type + size) and shows it before anything is saved.
@@ -503,6 +513,7 @@
       pageName: val('gp-pagename'), channelName: val('gp-name'), channelUrl: val('gp-channelurl'),
       testEventCode: val('gp-test'), turnstileEnabled: !!($('gp-ts') && $('gp-ts').checked), pixelId: val('gp-pixel')
     };
+    if (!edit && body.__ref && body.__ref()) o.referralCode = body.__ref();
     if (edit) {
       var cr = (stack[stack.length - 1].args || {}).cred || {};
       var sel = $('gp-tplsel'); if (sel) o.templateKey = sel.value;
@@ -511,7 +522,7 @@
       var bt = val('gp-bot'); if (bt && bt !== cr.botToken) o.botToken = bt;
       var ci = val('gp-channel'); if (ci && ci !== cr.channelId) o.channelId = ci;
     }
-    else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); if (body._getRef && body._getRef()) o.referralCode = body._getRef(); }
+    else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); }
     return o;
   }
 
@@ -947,7 +958,7 @@
         stack = [{ screen: 'none', args: {} }];
         return;
       }
-      push('form', { templateKey: templateKey || lastKey });
+      push('form', { templateKey: templateKey || lastKey, cfgDone: true });
     });
   }
   function openList() {

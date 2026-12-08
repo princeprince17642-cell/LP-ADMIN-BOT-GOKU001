@@ -29,3 +29,18 @@
 `npm run test:center` runs `tests/backend.test.js` (26 tests, no database needed).
 Browser suite: `node tests/browser/stub-server.js` then `python3 tests/browser/ui_test.py` (needs Playwright).
 These use in-memory doubles; they do not execute SQL against PostgreSQL.
+
+---
+# Resell & Earn (added later)
+See `MIGRATION-RESELL-EARN.md` for backup, migration, rollback and the money-flow rules.
+
+| File | Purpose |
+|---|---|
+| `earn.js` (new) | Schema, atomic commission / withdrawal / reversal logic, user routes `/api/earn/*`, admin routes `/api/admin/earn/*` |
+| `earn-ui.js` (new) | The **Earn** tab (the only place earnings are shown) |
+| `admin-earn-ui.js` (new) | Super Admin "Resell & Earn" tab: overview, affiliates, purchases, commissions, withdrawals + payout details, fraud signals, audit |
+| `projects.js`, `admin-users.js`, `server.js` | referral code at purchase, commission after the bot connects, routes, startup migration |
+| `projects-ui.js`, `index.html` | referral field in Create Landing Page, Earn tab (5-tab nav), Account untouched by earnings, policy pages |
+
+Tests: `npm run test:center` (45 tests, real SQL via Node's built-in SQLite). Browser: `tests/browser/earn-stub.js` + `earn_ui_test.py`.
+Also fixed: the create form now always loads fresh price/wallet data (it did not when reached through the design picker).
