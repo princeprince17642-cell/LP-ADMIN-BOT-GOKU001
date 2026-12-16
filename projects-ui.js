@@ -717,7 +717,8 @@
       U.lineChart(hosts[1], { title: 'Clicks over time', series: [{ key: 'clicks', label: 'Clicks', color: '#f59e0b' }], data: s });
       U.lineChart(hosts[2], { title: 'Real Join Requests over time', series: [{ key: 'joinRequests', label: 'Join requests', color: '#22c55e' }], data: s });
       U.lineChart(hosts[3], { title: 'Clicked But Left over time', series: [{ key: 'clickedButLeft', label: 'Clicked but left', color: '#f87171' }], data: s });
-      note.innerHTML = esc(d.range.from) + ' &rarr; ' + esc(d.range.to) + ' &middot; ' + esc(d.timezone) + '. <b>Real Join Requests</b> are Telegram join requests received by the server through the unique invite links of your page; visits, clicks and link opens are never counted as joins. <b>Clicked But Left</b> = people who tapped JOIN but sent no join request within ' + d.leftWindowMinutes + ' minutes (counted once per person).';
+      note.innerHTML = esc(d.range.from) + ' &rarr; ' + esc(d.range.to) + ' &middot; ' + esc(d.timezone) + '. <b>Real Join Requests</b> are Telegram join requests received by the server through the unique invite links of your page; visits, clicks and link opens are never counted as joins. <b>Clicked But Left</b> = people who tapped JOIN but sent no join request within ' + d.leftWindowMinutes + ' minutes (counted once per person).' +
+        (d.sources ? '<br>Join requests: <b>' + U.n(d.sources.metaAttributed) + '</b> from Meta ads (' + U.n(d.sources.metaSent) + ' sent to Meta), <b>' + U.n(d.sources.otherViaPage) + '</b> via your page without ad data, <b>' + U.n(d.sources.unmatched) + '</b> outside your page (not counted above, never sent to Meta).' : '');
     }
     load();
   }

@@ -124,7 +124,18 @@ function rangeQueries(scope) {
         FROM track_events e
         WHERE ${sc('e')} AND e.created_at >= ${lo} AND e.created_at < ${hi}
           AND $4::int IS NOT NULL`;      // PostgreSQL rejects a bound parameter that no part of the statement refers to
-    return { series, unique };
+    // Classification of the same join_events rows that drive Meta delivery, plus requests that bypassed our links.
+    const inRange = (a) => `${sc(a)} AND ${a}.created_at >= ${lo} AND ${a}.created_at < ${hi}`;
+    const meta = ['fbclid', 'fbc', 'campaign_id', 'adset_id', 'ad_id'].map((k) => `COALESCE(j.attribution->>'${k}','') <> ''`).join(' OR ');
+    const sources = `
+        SELECT COUNT(*) FILTER (WHERE ${meta}) AS meta_attributed,
+               COUNT(*) FILTER (WHERE NOT (${meta})) AS other_via_page,
+               COUNT(*) FILTER (WHERE j.status = 'sent') AS meta_sent,
+               (SELECT COUNT(*) FROM join_unmatched u WHERE ${inRange('u')}
+                   AND NOT EXISTS (SELECT 1 FROM join_events x WHERE x.project_id = u.project_id AND x.chat_id = u.chat_id AND x.telegram_user_id = u.telegram_user_id)) AS unmatched
+        FROM join_events j
+        WHERE ${inRange('j')} AND $4::int IS NOT NULL`;
+    return { series, unique, sources };
 }
 
 function shapeRange(range, seriesRows, uniqueRow, extra) {
@@ -146,7 +157,12 @@ async function loadRange(q, scope, range, tz, windowMin) {
     const sqls = rangeQueries(scope);
     const params = [tz, range.from, range.to, windowMin].concat(scope.params);
     const [s, u] = await Promise.all([q(sqls.series, params), q(sqls.unique, params)]);
-    return shapeRange(range, s.rows, u.rows[0]);
+    let extra;
+    try {
+        const c = (await q(sqls.sources, params)).rows[0];
+        if (c) extra = { sources: { metaAttributed: Number(c.meta_attributed), metaSent: Number(c.meta_sent), otherViaPage: Number(c.other_via_page), unmatched: Number(c.unmatched) } };
+    } catch (e) { console.error('Join source breakdown unavailable:', e.message); }      // never breaks the main numbers
+    return shapeRange(range, s.rows, u.rows[0], extra);
 }
 
 module.exports = { resolveRange, loadRange, shapeRange, rangeQueries, todayIn, addDays, validDay, diffDays, SCOPE_PROJECT, SCOPE_OWNER, SCOPE_PLATFORM, MAX_DAYS, PRESETS };

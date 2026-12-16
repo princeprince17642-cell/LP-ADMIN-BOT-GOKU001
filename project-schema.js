@@ -238,6 +238,23 @@ async function initProjectSchema(pool) {
         await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_orders_project ON orders (project_id) WHERE project_id IS NOT NULL`);
     });
 
+    // Join requests that did not come through our invite links (classification only; never sent to Meta)
+    await optional('join_unmatched', async () => {
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS join_unmatched (
+                id               BIGSERIAL PRIMARY KEY,
+                project_id       BIGINT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+                chat_id          BIGINT NOT NULL,
+                telegram_user_id BIGINT NOT NULL,
+                link_name        TEXT NOT NULL DEFAULT '',
+                event_time       BIGINT,
+                created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                UNIQUE (project_id, chat_id, telegram_user_id)
+            )
+        `);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_join_unmatched_project ON join_unmatched (project_id, created_at DESC)`);
+    });
+
     console.log('Project schema ready: projects, visitors, invite_links, join_events, capi_log, stats tables OK');
 }
 

@@ -39,7 +39,7 @@ const RETRY_DELAYS_MIN = [1, 5, 15, 60, 360, 720, 1440];   // wait before attemp
 const MAX_CAPI_ATTEMPTS = 8;
 const MAX_EVENT_AGE_SEC = 6 * 24 * 3600;                   // Meta rejects events older than 7 days
 const RETRY_POLL_MS = 60 * 1000;
-const ANALYTICS_TZ = /^[A-Za-z0-9_\/+-]{1,40}$/.test(process.env.ANALYTICS_TIMEZONE || '') ? process.env.ANALYTICS_TIMEZONE : 'UTC';
+const ANALYTICS_TZ = /^[A-Za-z0-9_\/+-]{1,40}$/.test(process.env.ANALYTICS_TIMEZONE || '') ? process.env.ANALYTICS_TIMEZONE : 'Asia/Kolkata';   // "Today" = the Indian calendar day
 
 const RE = {
     publicId: /^[a-f0-9]{16}$/,
@@ -641,6 +641,12 @@ function createPgStore(getPool) {
         findLinkByHash: (projectId, hash) => one(`SELECT * FROM invite_links WHERE project_id = $1 AND link_hash = $2`, [projectId, hash]),
         async markLinkUsed(id) { await q(`UPDATE invite_links SET used_at = COALESCE(used_at, NOW()) WHERE id = $1`, [id]); },
 
+        // A request that did NOT come through our links: kept once per user, never sent to Meta. Returns null for a repeat.
+        recordUnmatched: (u) => one(
+            `INSERT INTO join_unmatched (project_id, chat_id, telegram_user_id, link_name, event_time) VALUES ($1,$2,$3,$4,$5)
+             ON CONFLICT (project_id, chat_id, telegram_user_id) DO NOTHING RETURNING id`,
+            [u.projectId, u.chatId, u.telegramUserId, u.linkName, u.eventTime]),
+
         // Returns the new row, or null when this user already has a join event in this channel (dedupe).
         insertJoinEvent: (j) => one(
             `INSERT INTO join_events (project_id, telegram_user_id, chat_id, invite_link_id, visitor_id, event_id, attribution, source_url, visitor_session, event_time, next_retry_at)
@@ -1058,6 +1064,10 @@ function mount(app, ctx) {
                 try {
                     const project = await store.getById(j.project_id);
                     if (!project) continue;
+                    if (!isAdTraffic(j.attribution)) {       // e.g. restart between save and "skipped": never send non-ad joins
+                        await store.finishJoinEvent(j.id, { state: 'skipped', attempts: 0, httpStatus: 0, eventsReceived: 0, fbtraceId: '', error: 'Not from a Meta ad: not sent to Meta', nextRetryAt: null });
+                        continue;
+                    }
                     const visitor = j.visitor_id ? await store.getVisitorById(j.visitor_id) : null;
                     await deliverJoin(project, j, visitor);
                     done++;
@@ -1068,8 +1078,12 @@ function mount(app, ctx) {
         return done;
     }
 
-    async function handleJoinRequest(project, jr) {
-        if (String(jr.chat && jr.chat.id) !== String(project.channel_id)) return;
+    // Saves the request, then returns the Meta delivery step (or null). Throws if it could not be saved.
+    async function recordJoinRequest(project, jr) {
+        if (String(jr.chat && jr.chat.id) !== String(project.channel_id)) {
+            logJson('join_other_chat', { project: project.public_id, chat: String(jr.chat && jr.chat.id) });
+            return;
+        }
         const userId = jr.from && jr.from.id;
         if (!userId) return;
 
@@ -1078,8 +1092,15 @@ function mount(app, ctx) {
 
         // STRICT: only requests made through OUR unique link are attributed and sent to Meta.
         if (!link) {
-            await store.bump(project.id, 'unattributed_join_requests');
-            logJson('join_unattributed', { project: project.public_id });
+            // Bookkeeping only: a failure here must never block the Telegram update queue.
+            try {
+                const fresh = await store.recordUnmatched({
+                    projectId: project.id, chatId: String(jr.chat.id), telegramUserId: userId,
+                    linkName: clean(jr.invite_link && jr.invite_link.name, 64), eventTime: Number(jr.date) || Math.floor(Date.now() / 1000)
+                });
+                if (fresh) await store.bump(project.id, 'unattributed_join_requests');
+                logJson(fresh ? 'join_unattributed' : 'join_duplicate', { project: project.public_id, hadLink: !!linkUrl });
+            } catch (e) { logJson('join_unattributed_save_failed', { project: project.public_id, message: scrubError(e) }); }
             return;
         }
 
@@ -1097,8 +1118,10 @@ function mount(app, ctx) {
             eventTime: Number(jr.date) || Math.floor(Date.now() / 1000)
         });
         if (!row) { logJson('join_duplicate', { project: project.public_id }); return; }   // duplicate webhook / retry: one Subscribe per user per channel
-        await store.bump(project.id, 'join_requests');
+        try { await store.bump(project.id, 'join_requests'); }      // the row is saved: a counter failure must not stop delivery
+        catch (e) { logJson('counter_error', { project: project.public_id, message: scrubError(e) }); }
 
+        return async () => {
         // 2) ONLY NOW tell Meta - and only for traffic that really came from a Meta ad. A real Join Request from a direct /
         //    WhatsApp / organic visitor stays saved and counted, but is never sent as an advertising conversion.
         if (!isAdTraffic(attribution)) {
@@ -1107,6 +1130,7 @@ function mount(app, ctx) {
             return;
         }
         await deliverJoin(project, row, visitor);
+        };
     }
 
     app.post('/api/tg/:publicId', async (req, res) => {
@@ -1115,13 +1139,17 @@ function mount(app, ctx) {
             const project = await store.getByPublicId(req.params.publicId);
             const given = String(req.get('x-telegram-bot-api-secret-token') || '');
             if (!project || !given || !secure.safeEqual(sha256(given), project.webhook_secret_hash)) return res.status(403).end();
-            res.status(200).json({ ok: true });                       // answer Telegram immediately
             const jr = req.body && req.body.chat_join_request;
-            if (!jr || project.status !== 'active') return;
-            track(handleJoinRequest(project, jr).catch(e => logJson('join_error', { project: project.public_id, message: scrubError(e) })));
+            if (!jr || project.status !== 'active') return res.status(200).json({ ok: true });
+            // Acknowledge only AFTER the request is saved. On a failure Telegram gets a 500 and delivers the same update again.
+            const saving = recordJoinRequest(project, jr);
+            track(saving.catch(() => {}));
+            const deliver = await saving;
+            res.status(200).json({ ok: true });                       // Meta delivery runs after the answer
+            if (deliver) track(deliver().catch(e => logJson('join_error', { project: project.public_id, message: scrubError(e) })));
         } catch (e) {
             logJson('webhook_error', { message: scrubError(e) });
-            if (!res.headersSent) res.status(200).json({ ok: true });
+            if (!res.headersSent) res.status(500).json({ ok: false });
         }
     });
 
