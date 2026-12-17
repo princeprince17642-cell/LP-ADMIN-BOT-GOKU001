@@ -34,7 +34,7 @@ The server reads its settings from environment variables only. There is no `.env
 ## 4. Environment variables
 **Existing (unchanged):** `BOT_TOKEN`, `ADMIN_TELEGRAM_ID`, `DATABASE_URL`, `PORT`, `PUBLIC_BASE_URL`, `TELEGRAM_WEBHOOK_SECRET`,
 `TOKEN_ENCRYPTION_KEY`, `RAILWAY_VOLUME_MOUNT_PATH`, `TURNSTILE_*`, `META_API_VERSION`, `JOIN_ATTRIBUTION_WINDOW_MIN`,
-`ALLOW_MULTI_PAGE_PER_CHANNEL`, `ANALYTICS_TIMEZONE`.
+`ANALYTICS_TIMEZONE`. Multiple landing pages per owner/channel are enabled by default; each page must use its own Telegram bot because each bot has one webhook.
 `SUPPORT_URL` is **no longer read**: the CONTACT SUPPORT button always opens https://t.me/iamgoku007.
 
 **New (payments).** See `.env.example` (copy-paste ready). A method with missing/invalid settings is switched off and the admin sees which variable names are missing:
@@ -95,3 +95,7 @@ For **automatic** UPI confirmation you need a UPI payment gateway / payment aggr
 * `npm test`: 64 tests with a mock database, mock explorer and recorded notifications, plus 5 tests that run the real `payments-repo-pg.js` code against a recording stub (they check statement/parameter consistency, migration re-runnability and the BEGIN/lock/credit/COMMIT order, but **never execute SQL on PostgreSQL**) (UPI flow, UTR/TXID duplicates, double-credit, wrong wallet/token/amount, confirmations, uploads, admin authorization, support link, additive migration, Meta code unchanged).
 * `npm run test:e2e`: 13 checks in real Chromium (390 px) against the real `index.html` and payment modules, with a stand-in server. It screenshots the on-screen QR codes and decodes them with OpenCV (needs `opencv-python` and `numpy`): the UPI QR decodes to the exact payment link and the wallet QR to your wallet address.
 * **Not tested:** real PostgreSQL (the SQL and the unique indexes have never executed on a database engine), the real explorer API, real Telegram delivery and the Telegram WebView, `server.js` as a running process, load/concurrency on a real database, and any previously existing regression suite (none was included in the archive).
+
+
+## Monthly landing-page maintenance
+Each page includes 30 days of maintenance from creation. Renewal is ₹1,000 per page per 30 days, charged from the existing wallet. Auto-renewal is optional and can be managed per page. Three-day reminders and renewal notifications are sent by the existing main Telegram bot. No new Railway variables are required. Existing pages receive a one-time free 30-day transition period when the additive migration first runs; no historical payments are fabricated and no wallet is charged during migration. See `MAINTENANCE.md`.

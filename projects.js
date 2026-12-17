@@ -16,6 +16,7 @@ const { initProjectSchema } = require('./project-schema');
 const adminUsers = require('./admin-users');
 const adminCenter = require('./admin-center');
 const earn = require('./earn');
+const maintenance = require('./maintenance');
 const arange = require('./analytics-range');
 
 const { UserError, ATTR_KEYS } = integ;
@@ -26,7 +27,7 @@ const LINK_TTL_MIN = 30;           // invite links expire after 30 minutes
 // A JOIN NOW click only counts as "clicked but left" after this many minutes with no Join Request (link lifetime + 30 min grace
 // for a slow Telegram webhook). Clicks younger than this are "still pending", never "left". Override: JOIN_ATTRIBUTION_WINDOW_MIN.
 const LEFT_WINDOW_MIN = Math.max(LINK_TTL_MIN + 1, Math.min(1440, parseInt(process.env.JOIN_ATTRIBUTION_WINDOW_MIN, 10) || (LINK_TTL_MIN + 30)));
-const MULTI_PAGE_PER_CHANNEL = process.env.ALLOW_MULTI_PAGE_PER_CHANNEL === '1';
+const MULTI_PAGE_PER_CHANNEL = true; // multiple pages per channel are now always supported
 const LOGO_MAX_BYTES = 1024 * 1024;   // uploaded channel logo: 1 MB, PNG / JPEG / WebP only
 const MAX_PROJECTS_PER_USER = 20;
 const LANDING_PAGE_PRICE = 1499;   // INR, fixed. Charged from the wallet inside the same database transaction that creates the page.
@@ -215,6 +216,7 @@ function validateProjectInput(body, partial, findTemplate) {
         if (v.length < 2 || v.length > 60) bad('channelName', 'Channel name must be 2 to 60 characters.');
         out.channelName = v;
     }
+    if (!partial) out.autoRenew = b.autoRenew === true;
     if (has('pageName') || !partial) {      // internal landing-page name (shown in "Your Landing Pages"); falls back to the channel name
         const v = clean(b.pageName, 80);
         if (v.length > 60) bad('pageName', 'Landing page name can be up to 60 characters.');
@@ -386,12 +388,12 @@ function insertProjectRow(exec, p) {
     return exec.query(
         `INSERT INTO projects (public_id, owner_telegram_id, status, template_key, theme, content, channel_name, headline,
                 button_text, image_url, pixel_id, capi_token_enc, test_event_code, bot_token_enc, bot_id, bot_username,
-                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, validated_at)
-             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
+                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, auto_renew, validated_at)
+             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,NOW())
              RETURNING *`,
         [p.publicId, p.ownerId, p.templateKey, JSON.stringify(p.theme), JSON.stringify(p.content), p.channelName, p.headline,
              p.buttonText, p.imageUrl, p.pixelId, p.capiTokenEnc, p.testEventCode, p.botTokenEnc, p.botId, p.botUsername,
-             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '']).then(r => r.rows[0] || null);
+             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '', !!p.autoRenew]).then(r => r.rows[0] || null);
 }
 
 // Columns a PATCH may change (shared by the owner route and the admin route). Tokens are only ever written already-encrypted (capiTokenEnc).
@@ -846,6 +848,11 @@ function mount(app, ctx) {
         return {
             id: p.public_id,
             status: p.status,
+            maintenance: p.maint_expires_at ? {
+                status: new Date(p.maint_expires_at).getTime() <= Date.now() ? 'expired' : 'active',
+                startedAt: p.maint_started_at || null, expiresAt: new Date(p.maint_expires_at).toISOString(),
+                autoRenew: !!p.auto_renew, fee: 1000, periodDays: 30
+            } : null,
             templateKey: p.template_key,
             channelName: p.channel_name,
             pageName: p.page_name || '',
@@ -886,9 +893,18 @@ function mount(app, ctx) {
         return p;
     }
 
+    // Monthly maintenance routes share the existing Telegram auth, owner check and wallet.
+    const maintenanceStore = ctx.getPool ? maintenance.createStore(ctx.getPool) : null;
+    if (maintenanceStore && ctx.getPool) {
+        maintenance.register({
+            app, auth, handle, needReady, store: maintenanceStore, owned,
+            UserError, getBalance: (telegramId) => store.getBalance(telegramId)
+        });
+    }
+
     async function publicProject(publicId) {
         const p = RE.publicId.test(String(publicId)) ? await store.getByPublicId(String(publicId)) : null;
-        if (!p || p.status !== 'active') throw new UserError('This page is not available.', null, 404);
+        if (!p || p.status !== 'active' || (p.maint_expires_at && new Date(p.maint_expires_at).getTime() <= Date.now())) throw new UserError('This page is not available because its maintenance period has expired.', null, 404);
         return p;
     }
 
@@ -905,8 +921,8 @@ function mount(app, ctx) {
     app.get('/p/:publicId', handle(async (req, res) => {
         let p = null;
         if (ctx.isDbReady() && RE.publicId.test(String(req.params.publicId))) p = await store.getByPublicId(req.params.publicId);
-        if (!p || p.status !== 'active') {
-            return res.status(404).type('html').send('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#0b0f19;color:#cbd5e1;display:grid;place-items:center;min-height:100vh;text-align:center"><div><h2>Page not available</h2><p>This page does not exist or is paused.</p></div>');
+        if (!p || p.status !== 'active' || (p.maint_expires_at && new Date(p.maint_expires_at).getTime() <= Date.now())) {
+            return res.status(404).type('html').send('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#0b0f19;color:#cbd5e1;display:grid;place-items:center;min-height:100vh;text-align:center"><div><h2>Page temporarily unavailable</h2><p>This landing page maintenance period has expired. Please contact the page owner.</p></div>');
         }
         res.set('Cache-Control', 'no-cache');
         res.set('X-Content-Type-Options', 'nosniff');
@@ -1232,7 +1248,8 @@ function mount(app, ctx) {
                 pixelId: v.pixelId, capiTokenEnc: secure.encrypt(v.capiToken), testEventCode: v.testEventCode,
                 botTokenEnc: secure.encrypt(v.botToken), botId: botIdFromToken, botUsername: check.bot.username,
                 channelId: v.channelId, channelTitle: check.chat.title, webhookSecretHash: sha256(webhookSecret),
-                requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || ''
+                requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || '',
+                autoRenew: v.autoRenew === true
             }, price, serviceName, referral);
             if (made.referralInvalid) throw new UserError('This referral code is no longer valid. Remove it or use another one. You were not charged.', 'referralCode', 400, 'bad_referral_code');
             if (made.insufficient) {
@@ -1640,6 +1657,16 @@ function setup(app, deps) {
         admin: deps.admin       // { requireAdmin, isAdminId } = the EXISTING ADMIN_TELEGRAM_ID check from server.js
     });
 
+    const maintenanceStore = maintenance.createStore(deps.getPool);
+    const maintenanceTick = maintenance.createScheduler({
+        store: maintenanceStore,
+        notify: deps.notify,
+        timeZone: process.env.ANALYTICS_TIMEZONE || 'Asia/Kolkata',
+        isReady: deps.isDbReady,
+        log: (event, detail) => console.log(JSON.stringify({ event, detail }))
+    });
+    let maintenanceTimer = null;
+
     // Graceful shutdown: stop accepting requests, finish in-flight CAPI sends, close the DB pool.
     let server = null;
     const origListen = app.listen.bind(app);
@@ -1653,6 +1680,7 @@ function setup(app, deps) {
         force.unref();
         try {
             if (server) await new Promise(r => server.close(r));
+            if (maintenanceTimer) clearInterval(maintenanceTimer);
             await api.whenIdle();
             const pool = deps.getPool();
             if (pool) await pool.end();
@@ -1668,6 +1696,12 @@ function setup(app, deps) {
                 const pool = deps.getPool();
                 if (!pool) return;
                 await initProjectSchema(pool);
+                await maintenance.initSchema(pool);
+                if (!maintenanceTimer) {
+                    maintenanceTimer = setInterval(() => maintenanceTick().catch(e => console.error('Maintenance scheduler error:', scrubError(e))), 60000);
+                    if (maintenanceTimer.unref) maintenanceTimer.unref();
+                    setTimeout(() => maintenanceTick().catch(e => console.error('Maintenance startup tick error:', scrubError(e))), 10000).unref();
+                }
                 try { await adminUsers.initAdminSchema(pool); }      // one additive audit table; a failure here never affects the rest
                 catch (e) { console.error('Admin audit table setup failed (admin edits still work, they just are not logged):', scrubError(e)); }
                 try { await adminCenter.initCenterSchema(pool); }      // two nullable columns on transactions + indexes; additive only

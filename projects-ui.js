@@ -386,6 +386,13 @@
       '<input type="file" id="gp-logo" accept="image/png,image/jpeg,image/webp" hidden><div class="gp-err" data-err="logo"></div>' +
       '<div class="gp-sub" id="gp-logo-note" style="margin:6px 0 0">' + (edit && p.imageUrl && !p.hasUploadedLogo ? 'This page uses an image link from before. Uploading a logo replaces it.' : 'The logo appears in your selected design.') + '</div></div>';
 
+    if (!edit) {
+      h += '<div class="gp-card"><div class="gp-h">MONTHLY MAINTENANCE</div>' +
+        '<div class="gp-sub" style="margin:0 0 8px">Monthly Maintenance: <b>₹1,000 / 30 Days</b><br>Automatically renew your landing page every 30 days using your available wallet balance.</div>' +
+        '<label class="gp-check"><input type="checkbox" id="gp-auto-renew"><span>Enable Auto-Renewal</span></label>' +
+        '<div class="gp-sub" style="margin:6px 0 0">Leave unchecked to renew manually from Your Landing Pages.</div></div>';
+    }
+
     if (cfg && cfg.turnstileAvailable) h += '<div class="gp-card"><div class="gp-h">PROTECTION</div><label class="gp-check"><input type="checkbox" id="gp-ts"' + (edit && p.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label></div>';
 
     h += '<div class="gp-err" id="gp-top-err" style="margin:0 0 10px;font-size:13.5px"></div>';
@@ -751,11 +758,28 @@
             '<span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div>' +
             '<div class="gp-prog"><i style="width:' + Math.round(p.stats.joins / max * 100) + '%"></i></div>' +
             '<div class="gp-sub" style="margin:4px 0 0">' + num(p.stats.joins) + ' join requests &middot; ' + num(p.stats.clicks) + ' clicks &middot; ' + num(p.stats.visitors) + ' visitors</div>' +
+            (p.maintenance ? '<div class="gp-sub" style="margin:8px 0 0">Maintenance: <b>' + esc(p.maintenance.status.toUpperCase()) + '</b> &middot; Expires ' + esc(dateOnly(p.maintenance.expiresAt)) + ' &middot; Auto-Renew ' + (p.maintenance.autoRenew ? 'ON' : 'OFF') + '</div>' +
+              '<div class="gp-row" style="margin-top:7px"><button type="button" class="gp-btn sm ghost" data-maint-toggle="' + esc(p.id) + '" data-enabled="' + (p.maintenance.autoRenew ? '1' : '0') + '" style="flex:1">' + (p.maintenance.autoRenew ? 'DISABLE AUTO-RENEW' : 'ENABLE AUTO-RENEW') + '</button>' +
+              '<button type="button" class="gp-btn sm gold" data-maint-renew="' + esc(p.id) + '" data-expiry="' + esc(p.maintenance.expiresAt) + '" style="flex:1">RENEW ₹1,000</button></div>' : '') +
             '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" data-edit="' + esc(p.id) + '" style="flex:1">EDIT</button>' +
             '<button type="button" class="gp-btn sm green" data-open="' + esc(p.id) + '" style="flex:1">ANALYTICS</button></div>' +
             '<div class="gp-row" style="margin-top:8px"><button type="button" class="gp-btn sm ghost" data-lcopy="' + esc(p.id) + '" style="flex:1">COPY LINK</button>' +
             '<button type="button" class="gp-btn sm ghost" data-lprev="' + esc(p.id) + '" style="flex:1">PREVIEW</button></div></div>';
         }).join('') : '<div class="gp-empty">No page matches your search.</div>';
+        body.querySelectorAll('[data-maint-toggle]').forEach(function (b) { b.addEventListener('click', function () {
+          var id = b.getAttribute('data-maint-toggle'), enabled = b.getAttribute('data-enabled') !== '1';
+          b.disabled = true;
+          api('/api/projects/' + id + '/maintenance/auto-renew', { method: 'POST', body: { enabled: enabled } })
+            .then(function () { toast(enabled ? 'Auto-Renewal enabled.' : 'Auto-Renewal disabled.', 'ok'); renderPages(); })
+            .catch(function (e) { toast(errText(e), 'err'); b.disabled = false; });
+        }); });
+        body.querySelectorAll('[data-maint-renew]').forEach(function (b) { b.addEventListener('click', function () {
+          var id = b.getAttribute('data-maint-renew'), expiresAt = b.getAttribute('data-expiry');
+          b.disabled = true;
+          api('/api/projects/' + id + '/maintenance/renew', { method: 'POST', body: { expiresAt: expiresAt } })
+            .then(function () { toast('Maintenance renewed for 30 days.', 'ok'); try { window.dispatchEvent(new CustomEvent('gdx-wallet-changed')); } catch (e) {} renderPages(); })
+            .catch(function (e) { toast(errText(e), 'err'); b.disabled = false; });
+        }); });
         body.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { push('detail', { id: b.getAttribute('data-open') }); }); });
         body.querySelectorAll('[data-edit]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-edit')); if (p) push('form', { project: p }); }); });
         body.querySelectorAll('[data-lcopy]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-lcopy')); if (p) copy(p.link); }); });
