@@ -416,7 +416,7 @@ function register(d) {
             ok: true, project: pageView(fresh || updated),
             verification: {
                 sameRecord: !!fresh && fresh.id === p.id && fresh.public_id === p.public_id && String(fresh.owner_telegram_id) === String(p.owner_telegram_id),
-                persisted, publiclyVisible: !!fresh && fresh.status === 'active' && !require('./maintenance').isExpired(fresh), publicUrl: d.pageUrl(fresh || p),
+                persisted, publiclyVisible: !!fresh && fresh.status === 'active', publicUrl: d.pageUrl(fresh || p),
                 renderedChannelName: !!fresh && html.includes(esc(fresh.channel_name)), renderedButton: !!fresh && html.includes(esc(fresh.button_text)),
                 renderedTemplate: !!fresh && html.includes('class="t-' + fresh.template_key)
             },

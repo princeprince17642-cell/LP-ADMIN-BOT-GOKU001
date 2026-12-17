@@ -17,8 +17,6 @@ const adminUsers = require('./admin-users');
 const adminCenter = require('./admin-center');
 const earn = require('./earn');
 const arange = require('./analytics-range');
-const maintenance = require('./maintenance');
-const crypto = require('crypto');
 
 const { UserError, ATTR_KEYS } = integ;
 const { sha256 } = secure;
@@ -28,9 +26,7 @@ const LINK_TTL_MIN = 30;           // invite links expire after 30 minutes
 // A JOIN NOW click only counts as "clicked but left" after this many minutes with no Join Request (link lifetime + 30 min grace
 // for a slow Telegram webhook). Clicks younger than this are "still pending", never "left". Override: JOIN_ATTRIBUTION_WINDOW_MIN.
 const LEFT_WINDOW_MIN = Math.max(LINK_TTL_MIN + 1, Math.min(1440, parseInt(process.env.JOIN_ATTRIBUTION_WINDOW_MIN, 10) || (LINK_TTL_MIN + 30)));
-const MULTI_PAGE_PER_CHANNEL = process.env.ALLOW_MULTI_PAGE_PER_CHANNEL !== '0';
-// Webhook secret for a bot that serves several pages: derived from the bot token, so it survives deleting any one page.
-const sharedSecret = (botToken) => crypto.createHmac('sha256', botToken).update('gdx-shared-webhook').digest('hex');
+const MULTI_PAGE_PER_CHANNEL = process.env.ALLOW_MULTI_PAGE_PER_CHANNEL === '1';
 const LOGO_MAX_BYTES = 1024 * 1024;   // uploaded channel logo: 1 MB, PNG / JPEG / WebP only
 const MAX_PROJECTS_PER_USER = 20;
 const LANDING_PAGE_PRICE = 1499;   // INR, fixed. Charged from the wallet inside the same database transaction that creates the page.
@@ -390,12 +386,12 @@ function insertProjectRow(exec, p) {
     return exec.query(
         `INSERT INTO projects (public_id, owner_telegram_id, status, template_key, theme, content, channel_name, headline,
                 button_text, image_url, pixel_id, capi_token_enc, test_event_code, bot_token_enc, bot_id, bot_username,
-                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, auto_renew, create_key, validated_at)
-             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,NOW())
+                channel_id, channel_title, webhook_secret_hash, require_fbclid, turnstile_enabled, channel_url, page_name, validated_at)
+             VALUES ($1,$2,'active',$3,$4::jsonb,$5::jsonb,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW())
              RETURNING *`,
         [p.publicId, p.ownerId, p.templateKey, JSON.stringify(p.theme), JSON.stringify(p.content), p.channelName, p.headline,
              p.buttonText, p.imageUrl, p.pixelId, p.capiTokenEnc, p.testEventCode, p.botTokenEnc, p.botId, p.botUsername,
-             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '', !!p.autoRenew, p.createKey || null]).then(r => r.rows[0] || null);
+             p.channelId, p.channelTitle, p.webhookSecretHash, p.requireFbclid, p.turnstileEnabled, p.channelUrl || '', p.pageName || '']).then(r => r.rows[0] || null);
 }
 
 // Columns a PATCH may change (shared by the owner route and the admin route). Tokens are only ever written already-encrypted (capiTokenEnc).
@@ -420,7 +416,7 @@ function createPgStore(getPool) {
             return r.rows;
         },
         async pageCounts(ownerId) {
-            const r = await one(`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'active' AND maint_expires_at > NOW()) AS active FROM projects WHERE owner_telegram_id = $1`, [ownerId]);
+            const r = await one(`SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status = 'active') AS active FROM projects WHERE owner_telegram_id = $1`, [ownerId]);
             return { total: Number(r.total), active: Number(r.active) };
         },
         getOwned: (publicId, ownerId) => one(`SELECT * FROM projects WHERE public_id = $1 AND owner_telegram_id = $2`, [publicId, ownerId]),
@@ -478,14 +474,6 @@ function createPgStore(getPool) {
             return one(`SELECT public_id, owner_telegram_id, channel_name, page_name FROM projects WHERE bot_id = $1`, [botId]);
         },
         async botTaken(botId) { return !!(await this.botHolder(botId)); },
-        async listByBot(botId) { return (await q(`SELECT * FROM projects WHERE bot_id = $1 ORDER BY id`, [botId])).rows; },
-        findProjectByBotLink: (botId, channelId, hash) => one(
-            `SELECT p.* FROM invite_links l JOIN projects p ON p.id = l.project_id
-             WHERE p.bot_id = $1 AND p.channel_id = $2 AND l.link_hash = $3 LIMIT 1`, [botId, channelId, hash]),
-        // every page of one bot keeps the same (latest verified) token
-        async syncBotToken(botId, ownerId, tokenEnc) {
-            await q(`UPDATE projects SET bot_token_enc = $3 WHERE bot_id = $1 AND owner_telegram_id = $2`, [botId, ownerId, tokenEnc]);
-        },
         async channelHolder(ownerId, channelId) {
             return one(`SELECT public_id, bot_username, channel_name, page_name FROM projects WHERE owner_telegram_id = $1 AND channel_id = $2`, [ownerId, channelId]);
         },
@@ -886,7 +874,6 @@ function mount(app, ctx) {
             trackingUrl: buildTrackingUrl(pageUrl(p), p.public_id),
             joinRequests: p.total_joins !== undefined ? Number(p.total_joins) : undefined,
             webhookConnected: !!p.webhook_set_at,
-            maintenance: maintenance.info(p),
             createdAt: p.created_at,
             updatedAt: p.updated_at
         };
@@ -902,7 +889,6 @@ function mount(app, ctx) {
     async function publicProject(publicId) {
         const p = RE.publicId.test(String(publicId)) ? await store.getByPublicId(String(publicId)) : null;
         if (!p || p.status !== 'active') throw new UserError('This page is not available.', null, 404);
-        if (maintenance.isExpired(p)) throw new UserError('This page is not available: maintenance is due.', null, 402, 'maintenance_expired');
         return p;
     }
 
@@ -921,10 +907,6 @@ function mount(app, ctx) {
         if (ctx.isDbReady() && RE.publicId.test(String(req.params.publicId))) p = await store.getByPublicId(req.params.publicId);
         if (!p || p.status !== 'active') {
             return res.status(404).type('html').send('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:system-ui;background:#0b0f19;color:#cbd5e1;display:grid;place-items:center;min-height:100vh;text-align:center"><div><h2>Page not available</h2><p>This page does not exist or is paused.</p></div>');
-        }
-        if (maintenance.isExpired(p)) {
-            res.set('Cache-Control', 'no-store');
-            return res.status(402).type('html').send('<!DOCTYPE html><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><body style="font-family:system-ui;background:#0b0f19;color:#cbd5e1;display:grid;place-items:center;min-height:100vh;text-align:center"><div><h2>Page temporarily unavailable</h2><p>Maintenance for this page has expired. The page owner can renew it to bring it back.</p></div>');
         }
         res.set('Cache-Control', 'no-cache');
         res.set('X-Content-Type-Options', 'nosniff');
@@ -1151,60 +1133,25 @@ function mount(app, ctx) {
         };
     }
 
-    // One bot can serve several pages: the unique invite link tells which page the Join Request belongs to.
-    async function pageForJoin(project, jr) {
-        const url = jr.invite_link && jr.invite_link.invite_link;
-        if (!url || !store.findProjectByBotLink) return project;
-        const hash = sha256(url);
-        if (String(jr.chat && jr.chat.id) === String(project.channel_id) && await store.findLinkByHash(project.id, hash)) return project;
-        return (await store.findProjectByBotLink(project.bot_id, String(jr.chat && jr.chat.id), hash)) || project;
-    }
-
-    async function handleUpdate(req, res, entry) {
-        const jr = req.body && req.body.chat_join_request;
-        if (!jr) return res.status(200).json({ ok: true });
-        const project = await pageForJoin(entry, jr);
-        if (project.status !== 'active') return res.status(200).json({ ok: true });
-        // Acknowledge only AFTER the request is saved. On a failure Telegram gets a 500 and delivers the same update again.
-        const saving = recordJoinRequest(project, jr);
-        track(saving.catch(() => {}));
-        const deliver = await saving;
-        res.status(200).json({ ok: true });                       // Meta delivery runs after the answer
-        if (deliver) track(deliver().catch(e => logJson('join_error', { project: project.public_id, message: scrubError(e) })));
-    }
-    const webhookFailed = (res, e) => {
-        logJson('webhook_error', { message: scrubError(e) });
-        if (!res.headersSent) res.status(500).json({ ok: false });
-    };
-
     app.post('/api/tg/:publicId', async (req, res) => {
         try {
             if (!ctx.isDbReady() || !RE.publicId.test(String(req.params.publicId))) return res.status(404).end();
             const project = await store.getByPublicId(req.params.publicId);
             const given = String(req.get('x-telegram-bot-api-secret-token') || '');
             if (!project || !given || !secure.safeEqual(sha256(given), project.webhook_secret_hash)) return res.status(403).end();
-            await handleUpdate(req, res, project);
-        } catch (e) { webhookFailed(res, e); }
+            const jr = req.body && req.body.chat_join_request;
+            if (!jr || project.status !== 'active') return res.status(200).json({ ok: true });
+            // Acknowledge only AFTER the request is saved. On a failure Telegram gets a 500 and delivers the same update again.
+            const saving = recordJoinRequest(project, jr);
+            track(saving.catch(() => {}));
+            const deliver = await saving;
+            res.status(200).json({ ok: true });                       // Meta delivery runs after the answer
+            if (deliver) track(deliver().catch(e => logJson('join_error', { project: project.public_id, message: scrubError(e) })));
+        } catch (e) {
+            logJson('webhook_error', { message: scrubError(e) });
+            if (!res.headersSent) res.status(500).json({ ok: false });
+        }
     });
-
-    // Shared webhook of a bot that serves several pages.
-    app.post('/api/tgbot/:botId', async (req, res) => {
-        try {
-            if (!ctx.isDbReady() || !/^\d{6,12}$/.test(String(req.params.botId))) return res.status(404).end();
-            const pages = await store.listByBot(req.params.botId);
-            const given = String(req.get('x-telegram-bot-api-secret-token') || '');
-            const valid = !!given && pages.some((p) => {
-                try { return secure.safeEqual(sha256(given), sha256(sharedSecret(secure.decrypt(p.bot_token_enc)))); } catch (e) { return false; }
-            });
-            if (!valid) return res.status(403).end();
-            const chat = String(req.body && req.body.chat_join_request && req.body.chat_join_request.chat && req.body.chat_join_request.chat.id);
-            await handleUpdate(req, res, pages.find((p) => String(p.channel_id) === chat) || pages[0]);
-        } catch (e) { webhookFailed(res, e); }
-    });
-
-    const sharedUrl = (botId) => `${baseUrl}/api/tgbot/${botId}`;
-    const otherPagesOfBot = async (botId, publicId) => (store.listByBot ? (await store.listByBot(botId)).filter((p) => p.public_id !== publicId) : []);
-    const useSharedWebhook = (botToken, botId) => integ.setWebhook(botToken, sharedUrl(botId), sharedSecret(botToken));
 
     // ----- owner API -----
     if (earnStore) earn.registerUser({ app, auth, handle, needReady, log: logJson, listPrice: LANDING_PAGE_PRICE }, earnStore);
@@ -1213,7 +1160,7 @@ function mount(app, ctx) {
         let balance = 0;
         try { if (ctx.isDbReady()) balance = await store.getBalance(req.tgUser.id); } catch (e) { /* shown as 0, the server re-checks on create */ }
         res.json({ ok: true, encryptionReady: secure.isEncryptionReady(), turnstileAvailable: turnstileReady, maxProjects: MAX_PROJECTS_PER_USER, baseUrl: pageBase,
-            price: LANDING_PAGE_PRICE, balance, referralDiscount: earn.DISCOUNT, maintenanceFee: maintenance.FEE, maintenanceDays: maintenance.PERIOD_DAYS });
+            price: LANDING_PAGE_PRICE, balance, referralDiscount: earn.DISCOUNT });
     }));
 
     app.post('/api/projects/verify-channel', auth, handle(async (req, res) => {
@@ -1255,16 +1202,14 @@ function mount(app, ctx) {
         if (ctx.mainBotId && String(ctx.mainBotId) === botIdFromToken) {
             bad('botToken', 'This is the GDX admin bot. Every project must use its own separate bot from @BotFather.');
         }
-        // A bot can serve several pages of the SAME owner and channel. Anything else is refused (also enforced in the database).
-        const holders = store.listByBot ? await store.listByBot(botIdFromToken) : [];
-        const clash = holders.find((h) => String(h.owner_telegram_id) !== String(ownerId) || String(h.channel_id) !== v.channelId);
-        if (clash) {
-            const mine = String(clash.owner_telegram_id) === String(ownerId);
+        // Real duplicate protection stays: one bot = one page (a Telegram bot has ONE webhook). The message now says WHO holds it.
+        const holder = await store.botHolder(botIdFromToken);
+        if (holder) {
+            const mine = String(holder.owner_telegram_id) === String(ownerId);
             throw new UserError(mine
-                ? `This bot is already used by your landing page "${clash.page_name || clash.channel_name}" for a different channel. Use a different bot for this channel.`
+                ? `This bot is already connected to your landing page "${holder.page_name || holder.channel_name}". Use a different bot, or delete that page first.`
                 : 'This bot is already connected to another project. Use your own separate bot from @BotFather.', 'botToken', 409, 'bot_in_use');
         }
-        const shared = holders.length > 0;
         // A DIFFERENT bot on a channel you already use is a separate rule (index ux_projects_owner_channel). It used to be reported as a bot problem.
         if (!MULTI_PAGE_PER_CHANNEL) {
             const ch = await store.channelHolder(ownerId, v.channelId);
@@ -1277,8 +1222,7 @@ function mount(app, ctx) {
         const pixel = await integ.checkPixel(v.pixelId, v.capiToken, { testEventCode: v.testEventCode });
 
         const publicId = secure.randomToken(8);
-        const webhookSecret = shared ? sharedSecret(v.botToken) : secure.randomToken(24);
-        const createKey = /^[A-Za-z0-9_-]{8,64}$/.test(String((req.body && req.body.requestId) || '')) ? String(req.body.requestId) : null;
+        const webhookSecret = secure.randomToken(24);
         let row, orderId, balanceAfter;
         const serviceName = 'Landing Page - ' + v.channelName;
         try {
@@ -1288,8 +1232,7 @@ function mount(app, ctx) {
                 pixelId: v.pixelId, capiTokenEnc: secure.encrypt(v.capiToken), testEventCode: v.testEventCode,
                 botTokenEnc: secure.encrypt(v.botToken), botId: botIdFromToken, botUsername: check.bot.username,
                 channelId: v.channelId, channelTitle: check.chat.title, webhookSecretHash: sha256(webhookSecret),
-                requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || '',
-                autoRenew: !!(req.body && req.body.autoRenew === true), createKey
+                requireFbclid: v.requireFbclid, turnstileEnabled: v.turnstileEnabled && turnstileReady, channelUrl: v.channelUrl || ''
             }, price, serviceName, referral);
             if (made.referralInvalid) throw new UserError('This referral code is no longer valid. Remove it or use another one. You were not charged.', 'referralCode', 400, 'bad_referral_code');
             if (made.insufficient) {
@@ -1298,7 +1241,6 @@ function mount(app, ctx) {
             row = made.row; orderId = made.orderId; balanceAfter = made.balance;
         } catch (e) {
             if (e && e.code === '23505') {      // lost a race with another request: report the constraint that really fired (nothing was charged: same transaction)
-                if (/create_key/.test(String(e.constraint || ''))) throw new UserError('This landing page was already created. Open Your Landing Pages. You were not charged twice.', null, 409, 'already_created');
                 if (/owner_channel/.test(String(e.constraint || ''))) throw new UserError('You already have a landing page for this channel.', 'channelId', 409, 'channel_in_use');
                 if (/bot/.test(String(e.constraint || ''))) throw new UserError('This bot is already connected to another project.', 'botToken', 409, 'bot_in_use');
                 throw new UserError('This landing page already exists.', null, 409);
@@ -1307,8 +1249,7 @@ function mount(app, ctx) {
         }
 
         try {
-            if (shared) await useSharedWebhook(v.botToken, botIdFromToken);
-            else await integ.setWebhook(v.botToken, `${baseUrl}/api/tg/${publicId}`, webhookSecret);
+            await integ.setWebhook(v.botToken, `${baseUrl}/api/tg/${publicId}`, webhookSecret);
             await store.markWebhook(row.id);
         } catch (e) {
             try { await store.refundPaidProject(row.id, orderId, ownerId, price, serviceName, !!referral); }   // no half-created page and no lost money
@@ -1319,10 +1260,6 @@ function mount(app, ctx) {
         if (referral) {
             try { await earnStore.confirmCommission(orderId); }
             catch (e) { logJson('commission_confirm_failed', { order: String(orderId), message: scrubError(e) }); }
-        }
-        if (shared) {
-            try { await store.syncBotToken(botIdFromToken, ownerId, row.bot_token_enc); }
-            catch (e) { logJson('token_sync_failed', { project: publicId, message: scrubError(e) }); }
         }
         await store.addHistory(row.id, 'created', { channel: v.channelName });
         await store.addHistory(row.id, 'order_created', { orderId: String(orderId) });
@@ -1386,12 +1323,6 @@ function mount(app, ctx) {
         }
         res.json(out);
     }));
-    const maintStore = ctx.maintenanceStore || (ctx.getPool ? maintenance.createStore(ctx.getPool) : null);
-    if (maintStore) maintenance.register({ app, auth, handle, needReady, store: maintStore, owned, UserError, getBalance: (id) => store.getBalance(id) });
-    const maintenanceTick = maintStore
-        ? maintenance.createScheduler({ store: maintStore, notify: ctx.notify, timeZone: ANALYTICS_TZ, isReady: ctx.isDbReady, log: logJson })
-        : async () => {};
-
     app.get('/api/projects/:id/history', auth, handle(async (req, res) => {
         needReady();
         const p = await owned(req);
@@ -1451,10 +1382,12 @@ function mount(app, ctx) {
             if (!token) throw new UserError('The saved bot token cannot be read any more. Paste the bot token again to reconnect this page.', 'botToken', 400);
             const channelId = channelChanged ? patch.channelId : String(p.channel_id);
             const botId = token.split(':')[0];
-            if (botChanged && ctx.mainBotId && String(ctx.mainBotId) === botId) bad('botToken', 'This is the GDX admin bot. Every project must use its own separate bot from @BotFather.');
-            const clash = (await otherPagesOfBot(botId, p.public_id)).find((h) => String(h.owner_telegram_id) !== String(p.owner_telegram_id) || String(h.channel_id) !== String(channelId));
-            if (clash) {
-                throw new UserError('This bot is already used by another page for a different owner or channel. Use a separate bot from @BotFather.', 'botToken', 409, 'bot_in_use');
+            if (botChanged) {
+                if (ctx.mainBotId && String(ctx.mainBotId) === botId) bad('botToken', 'This is the GDX admin bot. Every project must use its own separate bot from @BotFather.');
+                const holder = await store.botHolder(botId);
+                if (holder && holder.public_id !== p.public_id) {
+                    throw new UserError('This bot is already connected to another project. Use your own separate bot from @BotFather.', 'botToken', 409, 'bot_in_use');
+                }
             }
             if (channelChanged && !MULTI_PAGE_PER_CHANNEL) {
                 const ch = await store.channelHolder(p.owner_telegram_id, channelId);
@@ -1475,16 +1408,11 @@ function mount(app, ctx) {
     // old bot's webhook removed. If the row update fails, the new webhook is removed again, so the page keeps working on the old bot.
     async function saveWithConnection(p, prepared, writeFn) {
         const patch = prepared.patch, conn = prepared.conn;
-        let webhookSecret = null, shared = false;
-        const oldBotId = String(p.bot_id);
+        let webhookSecret = null;
         if (conn) {
             if (conn.botChanged) {
-                shared = (await otherPagesOfBot(conn.botId, p.public_id)).length > 0;
-                webhookSecret = shared ? sharedSecret(conn.token) : secure.randomToken(24);
-                try {
-                    if (shared) await useSharedWebhook(conn.token, conn.botId);
-                    else await integ.setWebhook(conn.token, `${baseUrl}/api/tg/${p.public_id}`, webhookSecret);
-                }
+                webhookSecret = secure.randomToken(24);
+                try { await integ.setWebhook(conn.token, `${baseUrl}/api/tg/${p.public_id}`, webhookSecret); }
                 catch (e) { throw new UserError('Could not connect the new bot to this page: ' + scrubError(e) + ' Nothing was changed.', 'botToken', 502); }
                 patch.botTokenEnc = secure.encrypt(conn.token);
                 patch.botId = conn.botId; patch.botUsername = conn.botUsername; patch.webhookSecretHash = sha256(webhookSecret);
@@ -1495,7 +1423,7 @@ function mount(app, ctx) {
         let row;
         try { row = await writeFn(patch); }
         catch (e) {
-            if (conn && conn.botChanged && !shared && conn.botId !== oldBotId) { try { await integ.deleteWebhook(conn.token); } catch (x) { /* best effort */ } }
+            if (conn && conn.botChanged) { try { await integ.deleteWebhook(conn.token); } catch (x) { /* best effort */ } }
             if (e && e.code === '23505') {
                 if (/owner_channel/.test(String(e.constraint || ''))) throw new UserError('This owner already has a landing page for that channel.', 'channelId', 409, 'channel_in_use');
                 if (/bot/.test(String(e.constraint || ''))) throw new UserError('This bot is already connected to another project.', 'botToken', 409, 'bot_in_use');
@@ -1504,14 +1432,7 @@ function mount(app, ctx) {
         }
         if (conn && conn.botChanged) {
             try { await store.markWebhook(row.id); } catch (e) { /* webhook_set_at is informational */ }
-            if (conn.botId === oldBotId) {          // same bot, new token: give it to every page of this bot
-                if (shared) await store.syncBotToken(conn.botId, p.owner_telegram_id, row.bot_token_enc);
-            } else if (conn.oldToken) {
-                try {
-                    if ((await otherPagesOfBot(oldBotId, p.public_id)).length) await useSharedWebhook(conn.oldToken, oldBotId);   // other pages still use the old bot
-                    else await integ.deleteWebhook(conn.oldToken);
-                } catch (e) { /* the old bot may be gone; harmless */ }
-            }
+            if (conn.oldToken && conn.oldToken !== conn.token) { try { await integ.deleteWebhook(conn.oldToken); } catch (e) { /* the old bot may be gone; harmless */ } }
         }
         return row;
     }
@@ -1632,12 +1553,7 @@ function mount(app, ctx) {
     app.delete('/api/projects/:id', auth, handle(async (req, res) => {
         needReady();
         const p = await owned(req);
-        const siblings = await otherPagesOfBot(p.bot_id, p.public_id);
-        try {
-            const token = secure.decrypt(p.bot_token_enc);
-            if (siblings.length) await useSharedWebhook(token, String(p.bot_id));      // keep the other pages connected
-            else await integ.deleteWebhook(token);
-        } catch (e) { /* best effort */ }
+        try { await integ.deleteWebhook(secure.decrypt(p.bot_token_enc)); } catch (e) { /* best effort */ }
         await store.deleteOwned(p.public_id, req.tgUser.id);
         logJson('project_deleted', { project: p.public_id });
         res.json({ ok: true });
@@ -1653,7 +1569,7 @@ function mount(app, ctx) {
         let webhookOk = false, pending = 0, lastError = '';
         try {
             const w = await integ.getWebhookInfo(token);
-            webhookOk = w.url === `${baseUrl}/api/tg/${p.public_id}` || w.url === sharedUrl(p.bot_id);
+            webhookOk = w.url === `${baseUrl}/api/tg/${p.public_id}`;
             pending = w.pending_update_count || 0;
             lastError = w.last_error_message || '';
         } catch (e) { /* ignore */ }
@@ -1701,7 +1617,6 @@ function mount(app, ctx) {
     return {
         whenIdle: () => Promise.allSettled([...pending]),
         retryPending,
-        maintenanceTick: () => track(maintenanceTick()),
         pendingCount: () => pending.size
     };
 }
@@ -1721,7 +1636,6 @@ function setup(app, deps) {
         baseUrl: deps.baseUrl,
         pageBaseUrl: deps.pageBaseUrl || process.env.PUBLIC_BASE_URL || deps.baseUrl,
         mainBotId,
-        notify: deps.notify,
         getPool: deps.getPool,
         admin: deps.admin       // { requireAdmin, isAdminId } = the EXISTING ADMIN_TELEGRAM_ID check from server.js
     });
@@ -1769,9 +1683,6 @@ function setup(app, deps) {
                 const timer = setInterval(() => { api.retryPending().catch(() => {}); }, RETRY_POLL_MS);
                 timer.unref();
                 setTimeout(() => api.retryPending().catch(() => {}), 15000).unref();   // pick up anything left over from a restart
-                // maintenance: auto-renewals, 3-day reminders, notifications. All state is in PostgreSQL, so restarts are safe.
-                const mt = setInterval(() => { api.maintenanceTick().catch(() => {}); }, 60 * 1000); mt.unref();
-                setTimeout(() => api.maintenanceTick().catch(() => {}), 20000).unref();
                 if (!secure.isEncryptionReady()) {
                     console.error('WARNING: TOKEN_ENCRYPTION_KEY is missing or invalid. Projects cannot be created until it is set in Railway > Variables.');
                 }

@@ -2206,7 +2206,6 @@ button,a,[role=button],.menu-item,.row,input,select,textarea,label{touch-action:
     if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2);
     afAmount.value = v; afMsg.hidden = true; renderAfDynamic();
   });
-  window.GDXAddFunds = function(){ openAddFunds(); };   // used by the landing page maintenance screen
   function openAddFunds(){
     if (state.view !== 'account') go('account');
     showAcc('addfunds');

@@ -4,8 +4,6 @@
 // Tokens are stored ENCRYPTED (columns ending in _enc). They are never logged or returned.
 // Safe to run many times (CREATE IF NOT EXISTS + ADD COLUMN IF NOT EXISTS).
 
-const maintenance = require('./maintenance');
-
 async function initProjectSchema(pool) {
 
     await pool.query(`
@@ -39,28 +37,12 @@ async function initProjectSchema(pool) {
         )
     `);
     await pool.query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS content JSONB NOT NULL DEFAULT '{}'::jsonb`);
-    // A bot may serve several pages, but ONLY pages of the same owner AND the same channel (a bot has one webhook).
-    // The database enforces this with a trigger; the advisory lock closes the race between two simultaneous saves.
-    await pool.query(`
-        CREATE OR REPLACE FUNCTION gdx_projects_bot_guard() RETURNS trigger LANGUAGE plpgsql AS $fn$
-        BEGIN
-            IF TG_OP = 'UPDATE' THEN
-                IF NEW.bot_id = OLD.bot_id AND NEW.channel_id = OLD.channel_id AND NEW.owner_telegram_id = OLD.owner_telegram_id THEN RETURN NEW; END IF;
-            END IF;
-            PERFORM pg_advisory_xact_lock(hashtext('gdx-bot:' || NEW.bot_id::text));
-            IF EXISTS (SELECT 1 FROM projects WHERE bot_id = NEW.bot_id AND id <> NEW.id
-                       AND (owner_telegram_id <> NEW.owner_telegram_id OR channel_id <> NEW.channel_id)) THEN
-                RAISE EXCEPTION 'bot already connected' USING ERRCODE = 'unique_violation', CONSTRAINT = 'ux_projects_bot';
-            END IF;
-            RETURN NEW;
-        END $fn$`);
-    await pool.query(`DROP TRIGGER IF EXISTS trg_projects_bot_guard ON projects`);
-    await pool.query(`CREATE TRIGGER trg_projects_bot_guard BEFORE INSERT OR UPDATE ON projects FOR EACH ROW EXECUTE PROCEDURE gdx_projects_bot_guard()`);
-    await pool.query(`DROP INDEX IF EXISTS ux_projects_bot`);      // only after the trigger guards the rule
-    await pool.query(`CREATE INDEX IF NOT EXISTS idx_projects_bot ON projects (bot_id)`);
-    // Several pages per channel are allowed. Set ALLOW_MULTI_PAGE_PER_CHANNEL=0 to restore the old one-page rule.
+    // One bot = one project (a Telegram bot can have only one webhook)
+    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_bot ON projects (bot_id)`);
+    // One page per (owner, channel). Opt-out for several pages on one channel with DIFFERENT bots: ALLOW_MULTI_PAGE_PER_CHANNEL=1.
+    // (The bot rule above is never relaxed: a Telegram bot has only one webhook.) Wrapped so a failure can never stop startup.
     try {
-        if (process.env.ALLOW_MULTI_PAGE_PER_CHANNEL !== '0') await pool.query(`DROP INDEX IF EXISTS ux_projects_owner_channel`);
+        if (process.env.ALLOW_MULTI_PAGE_PER_CHANNEL === '1') await pool.query(`DROP INDEX IF EXISTS ux_projects_owner_channel`);
         else await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_owner_channel ON projects (owner_telegram_id, channel_id)`);
     } catch (e) { console.error('Schema step skipped (ux_projects_owner_channel):', e.message); }
     await pool.query(`CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects (owner_telegram_id)`);
@@ -272,11 +254,6 @@ async function initProjectSchema(pool) {
         `);
         await pool.query(`CREATE INDEX IF NOT EXISTS idx_join_unmatched_project ON join_unmatched (project_id, created_at DESC)`);
     });
-
-    // ---- monthly maintenance + double-submit protection for page creation (additive) ----
-    await maintenance.initSchema(pool);
-    await pool.query(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS create_key TEXT`);
-    await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS ux_projects_create_key ON projects (owner_telegram_id, create_key) WHERE create_key IS NOT NULL`);
 
     console.log('Project schema ready: projects, visitors, invite_links, join_events, capi_log, stats tables OK');
 }
