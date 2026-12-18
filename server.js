@@ -1151,7 +1151,6 @@ const projects = projectsModule.setup(app, {
     findTemplate,
     sendStatic,
     baseUrl: 'https://' + RAILWAY_DOMAIN,
-    pageBaseUrl: process.env.PUBLIC_BASE_URL || 'https://' + RAILWAY_DOMAIN,
     mainBotToken: BOT_TOKEN,
     notify: (chatId, text) => tgCall('sendMessage', { chat_id: chatId, text, disable_web_page_preview: true }),
     // Super Admin (admin-users.js) is protected by the SAME ADMIN_TELEGRAM_ID check as every other admin feature.

@@ -13,12 +13,12 @@
 - Telegram messages come from your main bot (BOT_TOKEN); a user who never started or blocked it cannot receive them.
 
 ## One bot, several pages
-Multiple pages may target the same owner and channel. Each page has a unique public ID/URL and must use a different Telegram bot, because the existing architecture assigns one webhook to each bot. The bot/channel pair is verified independently for each page.
+Pages may share a bot only when they have the same owner AND channel. The bot then uses `/api/tgbot/<botId>` as its webhook and the unique invite link decides which page gets the join. A different bot per page also works.
 
 ## Database changes (automatic on start, no rows deleted)
-- `projects`: add `maint_started_at`, `maint_expires_at`, `auto_renew`, `maint_auto_failed_for`.
+- `projects`: add `maint_started_at`, `maint_expires_at`, `auto_renew`, `maint_auto_failed_for`, `create_key`.
 - New tables `maintenance_payments` (history, unique `idem_key`) and `maintenance_notices` (message queue).
-- The unique index `ux_projects_bot` is retained so a bot cannot be attached to multiple page webhooks.
+- Unique index `ux_projects_bot` is replaced by trigger `trg_projects_bot_guard` + a normal index.
 - Unique index `ux_projects_owner_channel` is dropped.
 
 ## Deploy
@@ -40,6 +40,3 @@ In that case fix forward. Old code also ignores maintenance expiry.
 4. Staging only: `UPDATE projects SET maint_expires_at = NOW() + INTERVAL '2 days' WHERE public_id = '...';` expect one reminder within a minute.
 5. Same with `+ INTERVAL '5 minutes'` and auto-renew ON: one Rs 1,000 deduction. Repeat with balance below 1,000: failure message, no deduction.
 6. Set `NOW() - INTERVAL '1 minute'`: page blocked; renew; same URL works again. Restart the service: no repeat charge or message.
-
-## Current code integration
-The maintenance module is initialized from `projects.setup().init()`, its owner-only routes are mounted with the existing Telegram auth, and its scheduler runs once per minute in the Railway web process. It uses `BOT_TOKEN` for Telegram notices. Public pages and new tracking/invite requests are blocked after expiry; the project row and all analytics remain intact. The page creation form stores the selected auto-renew preference in the same project insert transaction.

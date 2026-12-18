@@ -225,8 +225,7 @@ function createScheduler({ store, notify, timeZone, isReady, log }) {
                 for (const { notice, page } of await store.claimNotices()) {
                     await step('notice:' + notice.id, async () => {
                         // a reminder that was renewed in the meantime, or has already passed, is dropped
-                        const stale = !page || (notice.kind === 'reminder' &&
-                            (Math.abs(new Date(page.maint_expires_at).getTime() - Number(notice.cycle)) > 1 || isExpired(page)));
+                        const stale = !page || (notice.kind === 'reminder' && (Math.abs(new Date(page.maint_expires_at).getTime() - Number(notice.cycle)) > 1 || isExpired(page)));   // 1 ms tolerance: rounding between SQL and JS
                         if (stale) return store.finishNotice(notice.id);
                         const r = await notify(String(page.owner_telegram_id), message(notice.kind, page, timeZone));
                         // 400 / 403 = the user never started or blocked the bot: retrying cannot help

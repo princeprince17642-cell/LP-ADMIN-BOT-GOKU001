@@ -317,6 +317,7 @@
       return;
     }
     var cred = args.cred || {};
+    if (!edit && !args.requestId) args.requestId = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);   // stops a double submit charging twice
     var tpl = edit ? p.templateKey : (args.templateKey || lastKey);
     lastKey = tpl;
     verified = null; pendingLogo = null; removeLogo = false;
@@ -357,7 +358,7 @@
         '<label for="gp-test">Test Event Code <small>(optional)</small></label><input type="text" id="gp-test" autocomplete="off" placeholder="e.g. TEST12345"><div class="gp-err" data-err="testEventCode"></div>' +
         '<label>Campaign tracking parameters</label><div class="gp-sub" style="margin:0 0 6px">Add this in your Meta ad &gt; Tracking &gt; URL parameters. Then every join is linked to its campaign, ad set and ad.</div><div class="gp-code" id="gp-params">' + esc(AD_PARAMS) + '</div><button type="button" class="gp-btn sm ghost" id="gp-copyparams" style="margin-top:8px">COPY PARAMETERS</button></div>';
 
-      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">2</span>TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can be used in one page only. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
+      h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">2</span>TELEGRAM BOT &amp; CHANNEL</div><div class="gp-sub">Use <b>your own</b> bot (create it in @BotFather). One bot can serve several of your pages for the <b>same</b> channel. Add the bot to your channel as an admin with the <b>Invite users via link</b> permission.</div>' +
         '<label for="gp-bot">Bot Token</label>' + window.GDXUI.secretField('gp-bot', '', '123456789:ABC...') + '<div class="gp-err" data-err="botToken"></div>' +
         '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
         '<div class="gp-ok warn" style="margin-top:10px">Heads up: connecting replaces any webhook this bot already has.</div></div>';
@@ -367,7 +368,7 @@
         (cred.botTokenUnreadable ? '<div class="gp-ok bad">The saved bot token could not be read. Paste your bot token again to reconnect this page.</div>' : '') +
         '<label for="gp-bot">Bot Token</label>' + U.secretField('gp-bot', cred.botToken, '123456789:ABC...') + '<div class="gp-err" data-err="botToken"></div>' +
         '<label for="gp-channel">Channel ID</label><div class="gp-row"><input type="text" id="gp-channel" inputmode="numeric" autocomplete="off" value="' + esc(cred.channelId) + '" placeholder="-1001234567890"><button type="button" class="gp-btn sm" id="gp-verify">VERIFY</button></div><div class="gp-err" data-err="channelId"></div><div id="gp-vres"></div>' +
-        '<div class="gp-ok warn" style="margin-top:10px">Changing the bot connects the new bot to this page and disconnects the old one. One bot can be used on one page only.</div></div>';
+        '<div class="gp-ok warn" style="margin-top:10px">Changing the bot connects the new bot to this page and disconnects the old one. One bot can serve several pages only when they use the same channel.</div></div>';
       h += '<div class="gp-card"><div class="gp-h"><span class="gx-step">3</span>META PIXEL &amp; CONVERSIONS API</div>' +
         '<label for="gp-pixel">Pixel ID</label><input type="text" id="gp-pixel" inputmode="numeric" autocomplete="off" value="' + esc(cred.pixelId) + '"><div class="gp-err" data-err="pixelId"></div>' +
         '<label for="gp-capi">CAPI Access Token</label>' + (cred.capiTokenUnreadable ? '<div class="gp-ok bad">The saved token could not be read. Paste a new one.</div>' : '') + U.secretField('gp-capi', cred.capiToken, 'Conversions API token') + '<div class="gp-err" data-err="capiToken"></div>' +
@@ -386,15 +387,14 @@
       '<input type="file" id="gp-logo" accept="image/png,image/jpeg,image/webp" hidden><div class="gp-err" data-err="logo"></div>' +
       '<div class="gp-sub" id="gp-logo-note" style="margin:6px 0 0">' + (edit && p.imageUrl && !p.hasUploadedLogo ? 'This page uses an image link from before. Uploading a logo replaces it.' : 'The logo appears in your selected design.') + '</div></div>';
 
-    if (!edit) {
-      h += '<div class="gp-card"><div class="gp-h">MONTHLY MAINTENANCE</div>' +
-        '<div class="gp-sub" style="margin:0 0 8px">Monthly Maintenance: <b>₹1,000 / 30 Days</b><br>Automatically renew your landing page every 30 days using your available wallet balance.</div>' +
-        '<label class="gp-check"><input type="checkbox" id="gp-auto-renew"><span>Enable Auto-Renewal</span></label>' +
-        '<div class="gp-sub" style="margin:6px 0 0">Leave unchecked to renew manually from Your Landing Pages.</div></div>';
-    }
-
     if (cfg && cfg.turnstileAvailable) h += '<div class="gp-card"><div class="gp-h">PROTECTION</div><label class="gp-check"><input type="checkbox" id="gp-ts"' + (edit && p.turnstileEnabled ? ' checked' : '') + '><span>Show a Cloudflare Turnstile check on the Join button.</span></label></div>';
 
+    if (!edit) {
+      var mFee = money0((cfg && cfg.maintenanceFee) || 1000), mDays = (cfg && cfg.maintenanceDays) || 30;
+      h += '<div class="gp-card"><div class="gp-h">MONTHLY MAINTENANCE AUTO-RENEWAL</div><div class="gp-sub">Monthly Maintenance: <b>\u20B9' + mFee + ' / ' + mDays + ' Days</b><br>Automatically renew your landing page every ' + mDays + ' days using your available wallet balance. The first ' + mDays + ' days are included with creation.</div>' +
+        '<label class="gp-check"><input type="radio" name="gp-autorenew" value="1"><span>Enable Auto-Renewal</span></label>' +
+        '<label class="gp-check"><input type="radio" name="gp-autorenew" value="0"><span>Disable Auto-Renewal</span></label><div class="gp-err" data-err="autoRenew"></div></div>';
+    }
     h += '<div class="gp-err" id="gp-top-err" style="margin:0 0 10px;font-size:13.5px"></div>';
     h += '<button type="button" class="gp-btn gold wide" id="gp-submit">' + (edit ? 'SAVE CHANGES' : (broke ? 'NOT ENOUGH BALANCE' : 'CREATE LANDING PAGE - \u20B9' + price.toLocaleString('en-IN'))) + '</button>';
     if (broke) h = h.replace('id="gp-submit"', 'id="gp-submit" disabled style="opacity:.55"');
@@ -529,12 +529,17 @@
       var bt = val('gp-bot'); if (bt && bt !== cr.botToken) o.botToken = bt;
       var ci = val('gp-channel'); if (ci && ci !== cr.channelId) o.channelId = ci;
     }
-    else { o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel'); }
+    else {
+      o.capiToken = val('gp-capi'); o.botToken = val('gp-bot'); o.channelId = val('gp-channel');
+      var ar = body.querySelector('input[name="gp-autorenew"]:checked'); if (ar) o.autoRenew = ar.value === '1';
+      o.requestId = (stack[stack.length - 1].args || {}).requestId;
+    }
     return o;
   }
 
   function clientValidate(o, edit) {
     var errs = [];
+    if (!edit && o.autoRenew === undefined) errs.push(['autoRenew', 'Choose Enable or Disable Auto-Renewal.']);
     if (!/^\d{8,20}$/.test(o.pixelId)) errs.push(['pixelId', 'Pixel ID must be 8 to 20 digits.']);
     if (!edit) {
       if (!/^[A-Za-z0-9_-]{20,600}$/.test(o.capiToken)) errs.push(['capiToken', 'Paste the full CAPI access token.']);
@@ -564,7 +569,7 @@
     var errs = clientValidate(o, edit);
     if (errs.length) {
       errs.forEach(function (e) { setErr(e[0], e[1]); });
-      var first = body.querySelector('.bad'); if (first && first.scrollIntoView) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      var first = body.querySelector('.bad') || body.querySelector('[data-err="' + errs[0][0] + '"]'); if (first && first.scrollIntoView) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
     }
     var btn = $('gp-submit'), label = btn.textContent;
@@ -668,6 +673,52 @@
   }
 
   // Your Services: a short menu. The landing pages themselves live one level deeper.
+  // ---------- monthly maintenance ----------
+  function money0(v) { return Number(v).toLocaleString('en-IN'); }
+  function expired(p) { return !!(p.maintenance && p.maintenance.status === 'expired'); }
+  function chip(p) { var s = expired(p) ? 'expired' : p.status; return '<span class="gp-chip2 ' + esc(expired(p) ? 'paused' : p.status) + '">' + esc(s.toUpperCase()) + '</span>'; }
+  function maintLines(p) {
+    var m = p.maintenance; if (!m) return '';
+    return 'Maintenance Status: <b>' + (expired(p) ? 'Expired - payment due' : 'Active') + '</b><br>Expiry Date: <b>' + esc(dateOnly(m.expiresAt)) + ', ' + esc(new Date(m.expiresAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })) + '</b><br>Maintenance Fee: <b>\u20B9' + money0(m.fee) + '</b> / ' + m.periodDays + ' days<br>Auto-Renewal: <b>' + (m.autoRenew ? 'Enabled' : 'Disabled') + '</b>';
+  }
+  function addFunds() { close(); if (window.GDXAddFunds) window.GDXAddFunds(); }
+  function renewPage(p, btn, done) {
+    var m = p.maintenance;
+    confirmBox('Pay \u20B9' + money0(m.fee) + ' from your wallet to renew "' + p.displayName + '" for ' + m.periodDays + ' days?', function () {
+      btn.disabled = true;
+      api('/api/projects/' + p.id + '/maintenance/renew', { method: 'POST', body: { expiresAt: m.expiresAt } }).then(function () {
+        try { window.dispatchEvent(new CustomEvent('gdx-wallet-changed')); } catch (e) { /* ignore */ }
+        toast('Maintenance renewed successfully.', 'ok'); done();
+      }).catch(function (e) {
+        btn.disabled = false; toast(errText(e), 'err');
+        if (/not enough balance/i.test(errText(e))) confirmBox(errText(e) + ' Open Add Funds now?', addFunds);
+        else done();
+      });
+    });
+  }
+  function loadMaintenance(p) {
+    var box = $('d-maint'); if (!box) return;
+    api('/api/projects/' + p.id + '/maintenance').then(function (d) {
+      p.maintenance = d.maintenance;
+      var low = d.balance < d.maintenance.fee;
+      box.innerHTML = '<div class="gp-h">MONTHLY MAINTENANCE</div><div class="gp-sub">' + maintLines(p) + '<br>Wallet: <b>\u20B9' + money0(d.balance) + '</b></div>' +
+        '<div class="gp-row"><button type="button" class="gp-btn sm gold" id="d-renew" style="flex:1">RENEW MAINTENANCE</button>' +
+        '<button type="button" class="gp-btn sm ghost" id="d-auto" style="flex:1">' + (d.maintenance.autoRenew ? 'DISABLE' : 'ENABLE') + ' AUTO-RENEWAL</button></div>' +
+        (low ? '<button type="button" class="gp-btn sm ghost" id="d-funds" style="margin-top:8px">ADD FUNDS</button>' : '') +
+        (d.history.length ? '<div class="gp-h" style="margin-top:14px">RENEWAL HISTORY</div>' + d.history.map(function (h) {
+          return '<div class="gp-code">\u20B9' + money0(h.amount) + ' &middot; ' + esc(h.kind) + ' &middot; ' + esc(dateOnly(h.paidAt)) + ' &middot; active until ' + esc(dateOnly(h.periodEnd)) + '</div>';
+        }).join('') : '');
+      $('d-renew').addEventListener('click', function () { renewPage(p, this, function () { renderDetail(p.id); }); });
+      $('d-auto').addEventListener('click', function () {
+        var b = this; b.disabled = true;
+        api('/api/projects/' + p.id + '/maintenance/auto-renew', { method: 'POST', body: { enabled: !p.maintenance.autoRenew } })
+          .then(function () { toast('Auto-Renewal updated', 'ok'); loadMaintenance(p); })
+          .catch(function (e) { b.disabled = false; toast(errText(e), 'err'); });
+      });
+      if ($('d-funds')) $('d-funds').addEventListener('click', addFunds);
+    }).catch(function (e) { box.innerHTML = '<div class="gp-sub" style="margin:0">' + esc(errText(e)) + '</div>'; });
+  }
+
   function renderList() {
     titleEl.textContent = 'YOUR SERVICES';
     body.innerHTML = '<div class="gp-empty">Loading...</div>';
@@ -755,31 +806,17 @@
           return '<div class="gp-card"><div style="display:flex;gap:12px;align-items:center">' + avatar(p, 46) +
             '<div style="min-width:0;flex:1"><b style="display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.displayName) + '</b>' +
             '<div class="gp-sub" style="margin:2px 0 0">Channel: ' + esc(p.channelName) + '<br>Design: ' + esc(tplName(p.templateKey)) + '</div></div>' +
-            '<span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div>' +
+            chip(p) + '</div>' +
+            '<div class="gp-sub" style="margin:8px 0 0">' + maintLines(p) + '</div>' +
+            '<button type="button" class="gp-btn sm gold" data-renew="' + esc(p.id) + '" style="width:100%;margin-top:8px">RENEW MAINTENANCE</button>' +
             '<div class="gp-prog"><i style="width:' + Math.round(p.stats.joins / max * 100) + '%"></i></div>' +
             '<div class="gp-sub" style="margin:4px 0 0">' + num(p.stats.joins) + ' join requests &middot; ' + num(p.stats.clicks) + ' clicks &middot; ' + num(p.stats.visitors) + ' visitors</div>' +
-            (p.maintenance ? '<div class="gp-sub" style="margin:8px 0 0">Maintenance: <b>' + esc(p.maintenance.status.toUpperCase()) + '</b> &middot; Expires ' + esc(dateOnly(p.maintenance.expiresAt)) + ' &middot; Auto-Renew ' + (p.maintenance.autoRenew ? 'ON' : 'OFF') + '</div>' +
-              '<div class="gp-row" style="margin-top:7px"><button type="button" class="gp-btn sm ghost" data-maint-toggle="' + esc(p.id) + '" data-enabled="' + (p.maintenance.autoRenew ? '1' : '0') + '" style="flex:1">' + (p.maintenance.autoRenew ? 'DISABLE AUTO-RENEW' : 'ENABLE AUTO-RENEW') + '</button>' +
-              '<button type="button" class="gp-btn sm gold" data-maint-renew="' + esc(p.id) + '" data-expiry="' + esc(p.maintenance.expiresAt) + '" style="flex:1">RENEW ₹1,000</button></div>' : '') +
             '<div class="gp-row" style="margin-top:10px"><button type="button" class="gp-btn sm" data-edit="' + esc(p.id) + '" style="flex:1">EDIT</button>' +
             '<button type="button" class="gp-btn sm green" data-open="' + esc(p.id) + '" style="flex:1">ANALYTICS</button></div>' +
             '<div class="gp-row" style="margin-top:8px"><button type="button" class="gp-btn sm ghost" data-lcopy="' + esc(p.id) + '" style="flex:1">COPY LINK</button>' +
             '<button type="button" class="gp-btn sm ghost" data-lprev="' + esc(p.id) + '" style="flex:1">PREVIEW</button></div></div>';
         }).join('') : '<div class="gp-empty">No page matches your search.</div>';
-        body.querySelectorAll('[data-maint-toggle]').forEach(function (b) { b.addEventListener('click', function () {
-          var id = b.getAttribute('data-maint-toggle'), enabled = b.getAttribute('data-enabled') !== '1';
-          b.disabled = true;
-          api('/api/projects/' + id + '/maintenance/auto-renew', { method: 'POST', body: { enabled: enabled } })
-            .then(function () { toast(enabled ? 'Auto-Renewal enabled.' : 'Auto-Renewal disabled.', 'ok'); renderPages(); })
-            .catch(function (e) { toast(errText(e), 'err'); b.disabled = false; });
-        }); });
-        body.querySelectorAll('[data-maint-renew]').forEach(function (b) { b.addEventListener('click', function () {
-          var id = b.getAttribute('data-maint-renew'), expiresAt = b.getAttribute('data-expiry');
-          b.disabled = true;
-          api('/api/projects/' + id + '/maintenance/renew', { method: 'POST', body: { expiresAt: expiresAt } })
-            .then(function () { toast('Maintenance renewed for 30 days.', 'ok'); try { window.dispatchEvent(new CustomEvent('gdx-wallet-changed')); } catch (e) {} renderPages(); })
-            .catch(function (e) { toast(errText(e), 'err'); b.disabled = false; });
-        }); });
+        body.querySelectorAll('[data-renew]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-renew')); if (p) renewPage(p, b, renderPages); }); });
         body.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { push('detail', { id: b.getAttribute('data-open') }); }); });
         body.querySelectorAll('[data-edit]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-edit')); if (p) push('form', { project: p }); }); });
         body.querySelectorAll('[data-lcopy]').forEach(function (b) { b.addEventListener('click', function () { var p = byId(b.getAttribute('data-lcopy')); if (p) copy(p.link); }); });
@@ -906,7 +943,8 @@
     api('/api/projects/' + id).then(function (d) {
       var p = d.project, s = d.stats, t = s.totals;
       titleEl.textContent = String(p.displayName).toUpperCase();
-      var h = '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">' + avatar(p, 48) + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.displayName) + '</b><div class="gp-sub" style="margin:2px 0 0">Channel: ' + esc(p.channelName) + '<br>' + esc(tplName(p.templateKey)) + ' &middot; bot @' + esc(p.botUsername) + (p.channelUrl ? '<br>' + esc(p.channelUrl) : '') + '</div></div><span class="gp-chip2 ' + esc(p.status) + '">' + esc(p.status.toUpperCase()) + '</span></div></div>';
+      var h = '<div class="gp-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">' + avatar(p, 48) + '<div style="flex:1;min-width:0"><b style="font-size:16px">' + esc(p.displayName) + '</b><div class="gp-sub" style="margin:2px 0 0">Channel: ' + esc(p.channelName) + '<br>' + esc(tplName(p.templateKey)) + ' &middot; bot @' + esc(p.botUsername) + (p.channelUrl ? '<br>' + esc(p.channelUrl) : '') + '</div></div>' + chip(p) + '</div></div>';
+      h += '<div class="gp-card" id="d-maint"><div class="gp-h">MONTHLY MAINTENANCE</div><div class="gp-sub" style="margin:0">' + maintLines(p) + '</div></div>';
 
 
       h += '<div class="gp-card"><div class="gp-h">YOUR LINK</div><div class="gp-sub">ID: <b>' + esc(p.landingPageId) + '</b> &middot; Created ' + esc(fmtDate(p.createdAt)) + '<br>One link for everything: paste it in your Meta ad or share it anywhere. Campaign details are filled in by Meta and tracked automatically.</div><div class="gp-url" id="d-track"><span style="flex:1">' + esc(p.link) + '</span></div>' +
@@ -930,6 +968,7 @@
       body.innerHTML = h;
 
       rangeDashboard($('d-range'), '/api/projects/' + p.id + '/analytics-range', true);
+      loadMaintenance(p);
       $('d-check').addEventListener('click', function () { checkConn(p); });
       $('d-copy').addEventListener('click', function () { copy(p.link); });
       if ($('d-share')) $('d-share').addEventListener('click', function () { shareLink(p.link, p.channelName); });
